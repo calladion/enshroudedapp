@@ -96,3 +96,16 @@ def test_categories():
     rev = {v: k for k, v in db.names.items()}
     assert category_of(db, rev["Steel Arrow"]) == "arrow"
     assert category_of(db, rev["Chicken Soup"]) == "food"
+
+
+def test_materials_only():
+    from shroudstock.items import ItemDB, is_material
+    db = ItemDB()
+    by_name = {}
+    for i, n in db.names.items():
+        by_name.setdefault(n, i)
+    for n in ("Iron Ore", "Wood Logs", "Runes", "Ectoplasm", "Chamomile Seedling", "Plant Fiber"):
+        assert is_material(db, by_name[n]), n
+    for n in ("Steel Arrow", "Ultimate Health Potion", "Boreal Wood Table", "Hunter Boots", "Lockpick",
+              "Chicken Soup", "Fell Thunderbrute Trophy"):
+        assert not is_material(db, by_name[n]), n
