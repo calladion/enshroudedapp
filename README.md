@@ -1,3 +1,79 @@
 # ShroudStock
 
-Enshrouded stock tracker. See the first PR for the app.
+A small Windows companion app for **Enshrouded** that sits on your second monitor and tells you
+what to craft (or grab from a chest) before heading out. It reads your character save and your world's
+chests, compares them against a watch list with minimum quantities, and updates by itself whenever the game
+autosaves.
+
+- **Read-only.** It never writes to your saves.
+- **Fast.** Parsing a character and world takes a few milliseconds; updates arrive within ~2 s of an autosave.
+- **Partner mode.** A partner on the same home network can run ShroudStock too: the host shares the
+  world's chests, and each person sees their own carried items.
+- **Scriptable.** `shroudstock-cli.exe check --format json` (or `--format lm` for LogicMonitor
+  BatchScript, `--exit-code` for Nagios-style 0/1/2/3).
+
+## Install / upgrade
+
+Download `ShroudStock-Setup.exe` from the latest release and run it, or from PowerShell
+(needs the GitHub CLI while the repo is private):
+
+```powershell
+gh release download --repo calladion/enshroudedapp -p ShroudStock-Setup.exe -D $env:TEMP --clobber; Start-Process "$env:TEMP\ShroudStock-Setup.exe" "/SILENT" -Wait
+```
+
+## Watch list
+
+Settings live in `%APPDATA%\ShroudStock\config.toml` (created on first run, the ✎ button opens it).
+Each `[[watch]]` is one row:
+
+```toml
+[[watch]]
+group = "Ammo"
+label = "Arrows (any stackable)"
+match = ["*Arrow*"]        # glob on in-game names; or items = ["Steel Arrow"]
+exclude = ["Eternal *"]
+min = 500                  # total wanted, carried + chests
+carry = 300                # optional: how many you want on you
+```
+
+Row colours: **red / Craft N** = not enough anywhere, **amber / Grab N** = enough exists but it's in a chest,
+**green** = stocked. `shroudstock-cli items arrow` lists everything you own matching "arrow", handy for names.
+
+## Playing with a partner (same home network)
+
+1. Host (the PC with the world save): Settings → *Host*, Save. Note the address and share key shown.
+2. Partner: Settings → *Partner*, paste the address and key, Save.
+
+The installer adds a Windows Firewall rule (private networks only) for port 47120. Other PCs can only reach
+the share endpoint, and only with the key.
+
+## How it works
+
+EDCA-style: a Python backend (FastAPI + watchdog file watching + long-poll live updates) with a React UI,
+shown in a native window (Edge WebView2 via pywebview), packaged with PyInstaller and Inno Setup.
+
+- `backend/shroudstock/ksd.py`: reader for the 1.0 `SV2C` save container (section table, zstd, XXH3 checks).
+- `backend/shroudstock/inventory.py`: item records in the character file and world chests.
+- `backend/shroudstock/stock.py`: watch list evaluation.
+- `backend/shroudstock/tracker.py`: file watching, host/partner sync.
+- `frontend/`: the UI. `packaging/`: exe and installer build. Every merge to `main` builds a release.
+
+Saves are looked for in Steam's `userdata\<id>\1203620\remote` (Steam Cloud) and
+`Saved Games\keen games\Enshrouded\default`. The newest `character*.ksd` and `world*.ksd` are used unless the
+config names them.
+
+## Development
+
+```powershell
+cd frontend; npm ci; npm run build      # builds into backend/shroudstock/web
+cd ..\backend; pip install -e .[app,dev]
+python -m shroudstock                    # app window
+python -m shroudstock serve --browser    # backend + browser, for UI work (npm run dev also proxies /api)
+pytest                                   # SHROUDSTOCK_SAVES=<folder with sample saves> for parser tests
+packaging\build.ps1                      # full local installer build
+```
+
+## Credits
+
+Item names and save-format notes: [kbsns/Enshrouded-server-save-edit-tools](https://github.com/kbsns/Enshrouded-server-save-edit-tools) (MIT).
+See `THIRD_PARTY.md`.
