@@ -76,3 +76,23 @@ def test_js_api_has_no_public_state():
     api = Api(Path("x.toml"))
     public = [k for k in vars(api) if not k.startswith("_")]
     assert public == []
+
+
+def test_write_watchlist_roundtrip(tmp_path):
+    from shroudstock.config import write_watchlist
+    p = tmp_path / "config.toml"
+    p.write_text(DEFAULT_CONFIG)
+    update_share(p, "host", "abc", "")
+    write_watchlist(p, [Watch(label='Soup "hot"', group="Food", items=["Chicken Soup"], min=8, carry=2),
+                        Watch(label="Arrows", match=["*Arrow*"], exclude=["Eternal *"], min=500)])
+    cfg = load_config(p)
+    assert [w.label for w in cfg.watch] == ['Soup "hot"', "Arrows"]
+    assert cfg.watch[0].carry == 2 and cfg.watch[1].exclude == ["Eternal *"]
+    assert cfg.share_mode == "host" and "# ShroudStock config." in p.read_text()
+
+
+def test_categories():
+    from shroudstock.items import category_of
+    rev = {v: k for k, v in db.names.items()}
+    assert category_of(db, rev["Steel Arrow"]) == "arrow"
+    assert category_of(db, rev["Chicken Soup"]) == "food"

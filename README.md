@@ -23,7 +23,8 @@ irm https://raw.githubusercontent.com/calladion/enshroudedapp/main/packaging/upg
 
 ## Watch list
 
-Settings live in `%APPDATA%\ShroudStock\config.toml` (created on first run, the ✎ button opens it).
+Click **Edit watch list** to add, change or remove rows, or pick any item on the **Everything** grid and
+click **+ Watch**. Rows are stored in `%APPDATA%\ShroudStock\config.toml`, which you can also edit by hand.
 Each `[[watch]]` is one row:
 
 ```toml

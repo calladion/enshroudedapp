@@ -6,7 +6,9 @@ export interface Row {
   carried: number; chests: number; total: number; need: number; grab: number;
   status: Status; items: Part[];
 }
-export interface InvRow { id: string; name: string; carried: number; chests: number }
+export interface InvRow { id: string; name: string; carried: number; chests: number; category: string; max_stack: number; where: Where[] }
+export interface WatchDef { label: string; group: string; items: string[]; match: string[]; exclude: string[]; min: number; carry: number }
+export interface CatalogItem { name: string; category: string }
 export interface Snapshot {
   version: number; error: string | null; character: string | null; save_dir: string;
   files: { character: { file: string; saved_at: number } | null; world: { file: string; saved_at: number } | null };

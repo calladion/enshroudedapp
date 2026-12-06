@@ -13,7 +13,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
-from .config import update_section, update_share
+from .config import Watch, update_section, update_share, write_watchlist
+from .items import category_of
 from .locate import list_saves
 from .tracker import Tracker
 
@@ -80,6 +81,44 @@ def create_app(tracker: Tracker) -> FastAPI:
     def refresh():
         tracker.refresh()
         return {"version": tracker.version}
+
+    @app.get("/api/watchlist")
+    def get_watchlist():
+        return [vars(w) for w in tracker.cfg.watch]
+
+    @app.put("/api/watchlist")
+    def put_watchlist(body: list[dict] = Body(...)):
+        watches = []
+        for i, w in enumerate(body):
+            label = str(w.get("label") or "").strip()
+            items = [str(x).strip() for x in w.get("items") or [] if str(x).strip()]
+            match = [str(x).strip() for x in w.get("match") or [] if str(x).strip()]
+            if not label:
+                label = ", ".join(items + match)
+            if not (items or match):
+                raise HTTPException(400, f"row {i + 1} ({label or 'untitled'}) needs at least one item or pattern")
+            try:
+                mn, carry = int(w.get("min") or 0), int(w.get("carry") or 0)
+            except (TypeError, ValueError):
+                raise HTTPException(400, f"row {i + 1}: min and carry must be numbers")
+            watches.append(Watch(label=label, group=str(w.get("group") or "Watch list").strip(),
+                                 items=items, match=match,
+                                 exclude=[str(x).strip() for x in w.get("exclude") or [] if str(x).strip()],
+                                 min=max(0, mn), carry=max(0, carry)))
+        write_watchlist(tracker.cfg.path, watches)
+        tracker.refresh()
+        return [vars(w) for w in tracker.cfg.watch]
+
+    @app.get("/api/catalog")
+    def catalog():
+        """Every named item, for the watch list editor's picker."""
+        db = tracker.db
+        seen, out = set(), []
+        for iid, name in db.names.items():
+            if name and name not in seen and not name.startswith(("Unknown", "Ability_")) and "_" not in name:
+                seen.add(name)
+                out.append({"name": name, "category": category_of(db, iid)})
+        return sorted(out, key=lambda x: x["name"].lower())
 
     @app.get("/api/settings")
     def get_settings():
