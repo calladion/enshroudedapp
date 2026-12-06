@@ -6,6 +6,7 @@ Users can add or fix names in an overrides CSV (id,name).
 from __future__ import annotations
 
 import csv
+import re
 from importlib import resources
 from pathlib import Path
 
@@ -44,8 +45,11 @@ _KEYWORDS = [
     ("potion", ("potion", "flask", "elixir", "antidote")),
     ("bandage", ("bandage",)),
     ("food", ("soup", "stew", "tea", "pie", "bread", "grilled", "roasted", "fried", "cooked", "salad",
-              "juice", "jam", "cake", "porridge", "steak", "meat", "fish", "berr", "mushroom", "fruit",
-              "honey", "milk", "cheese", "egg", "omelette", "skewer", "smoothie", "wrap", "noodle")),
+              "juice", "jam", "cake", "porridge", "steak", "omelette", "skewer", "smoothie", "wrap", "noodle",
+              "chowder", "tarte", "slurp")),
+    ("ingredient", ("meat", "fish", "berr", "mushroom", "fruit", "honey", "milk", "cheese", "egg",
+                    "flour", "butter", "wheat", "corn", "rice", "bean", "ginger", "banana", "coconut",
+                    "pepper", "beet", "carrot", "cabbage", "salt", "yucca", "herb", "thyme", "chamomile")),
     ("spell", ("bolt", "fireball", "lightning", "spell", "heal", "wisp")),
     ("seed", ("seed", "seedling", "spore")),
     ("ore", ("ore", "ingot", "bar", "metal", "copper", "iron", "bronze", "nails", "scrap")),
@@ -73,3 +77,39 @@ def category_of(db: ItemDB, iid: int) -> str:
         if any(w in name for w in words):
             return cat
     return csv_cat or "item"
+
+
+# Crafted things that shouldn't show on the materials grid.
+_CRAFTED_CSV = {"weapon", "armor", "ring", "shield", "cosmetic", "decoration", "prop", "block", "food",
+                "consumable", "spell", "arrow", "tool", "animal"}
+_CRAFTED_CAT = {"weapon", "armor", "ring", "tool", "decor", "block", "food", "spell", "arrow", "potion",
+                "bandage", "consumable", "animal"}
+
+
+# Name words that mark placeable/crafted things even when the csv calls them "material".
+_NOT_MATERIAL_WORDS = ("table", "chair", "bench", "bed", "fence", "pot", "road block", "helmet", "trophy",
+                       "urn", "hanging", "wreath", "scroll", "lockpick", "banner", "lamp", "shelf", "chest",
+                       "cabinet", "statue", "painting", "rug", "carpet", "door", "window", "stairs", "beam",
+                       "pillar", "wall", "roof", "floor", "workbench", "altar", "candle", "vase", "crate",
+                       "barrel", "basket", "sign", "key", "map", "letter", "note", "recipe", "crown", "relief",
+                       "shower")
+# Name words that always mean "used in crafting", even if the csv or stack size says otherwise.
+_MATERIAL_WORDS = ("seedling", "ectoplasm", "flower", "fern", "dreams", "sawblade", "tooth", "spore",
+                   "seed")
+
+
+def is_material(db: ItemDB, iid: int) -> bool:
+    """True for things used in crafting (materials, ingredients, seeds, runes), not crafted gear or food."""
+    if not (db.names.get(iid) or "").strip() or db.names[iid] == db.internal.get(iid) and not db.category.get(iid):
+        return False
+    name = db.names[iid].lower()
+    words = set(re.findall(r"[a-z]+", name))
+    if any((w in words) if " " not in w else (w in name) for w in _NOT_MATERIAL_WORDS):
+        return False
+    if any(w in name for w in _MATERIAL_WORDS):
+        return True
+    if db.category.get(iid, "") in _CRAFTED_CSV:
+        return False
+    if db.stack.get(iid, 0) == 1:          # unique, upgradeable items are gear
+        return False
+    return category_of(db, iid) not in _CRAFTED_CAT
