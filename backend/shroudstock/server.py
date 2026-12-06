@@ -13,7 +13,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
-from .config import update_share
+from .config import update_section, update_share
+from .locate import list_saves
 from .tracker import Tracker
 
 
@@ -83,8 +84,10 @@ def create_app(tracker: Tracker) -> FastAPI:
     @app.get("/api/settings")
     def get_settings():
         c = tracker.cfg
+        saves = list_saves(c.save_dir)
         return {"config_path": str(c.path), "mode": c.share_mode, "key": c.share_key,
-                "host_url": c.host_url, "port": c.port, "lan_url": f"http://{lan_ip()}:{c.port}"}
+                "host_url": c.host_url, "port": c.port, "lan_url": f"http://{lan_ip()}:{c.port}",
+                "world": c.world, "character": c.character, **saves}
 
     @app.put("/api/settings")
     def put_settings(body: dict = Body(...)):
@@ -100,6 +103,9 @@ def create_app(tracker: Tracker) -> FastAPI:
         if mode == "client" and host_url.count(":") < 2:
             host_url = f"{host_url}:47120"   # default port
         update_share(tracker.cfg.path, mode, key, host_url)
+        saves = {k: str(body[k]) for k in ("world", "character") if body.get(k)}
+        if saves:
+            update_section(tracker.cfg.path, "saves", saves)
         tracker.refresh()
         return get_settings()
 

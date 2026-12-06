@@ -45,3 +45,24 @@ def resolve(save_dir: str, character: str, world: str) -> tuple[Path, Path | Non
     ch = _newest(d, "character*.ksd") if character == "auto" else d / character
     wo = _newest(d, "world*.ksd") if world == "auto" else d / world
     return d, ch, wo
+
+
+def list_saves(save_dir: str) -> dict:
+    """World and character files in the save folder, newest first, for the settings pickers."""
+    try:
+        d, _, _ = resolve(save_dir, "auto", "auto")
+    except FileNotFoundError:
+        return {"worlds": [], "characters": []}
+
+    def files(pattern):
+        fs = sorted((f for f in d.glob(pattern) if f.suffix == ".ksd"), key=lambda f: -f.stat().st_mtime)
+        return [{"file": f.name, "saved_at": f.stat().st_mtime, "size": f.stat().st_size} for f in fs]
+
+    chars = files("character*.ksd")
+    for c in chars:
+        try:
+            from .inventory import character_name
+            c["name"] = character_name(d / c["file"])
+        except Exception:
+            c["name"] = None
+    return {"worlds": files("world*.ksd"), "characters": chars}

@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 
-interface S { mode: "solo" | "host" | "client"; key: string; host_url: string; lan_url: string; config_path: string }
+interface SaveFile { file: string; saved_at: number; size: number; name?: string | null }
+interface S {
+  mode: "solo" | "host" | "client"; key: string; host_url: string; lan_url: string; config_path: string;
+  world: string; character: string; worlds: SaveFile[]; characters: SaveFile[];
+}
+const when = (t: number) => new Date(t * 1000).toLocaleString();
 
 export default function Settings() {
   const [s, setS] = useState<S | null>(null);
@@ -11,7 +16,7 @@ export default function Settings() {
   const save = async () => {
     const r = await fetch("/api/settings", {
       method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: s.mode, key: s.key, host_url: s.host_url }),
+      body: JSON.stringify({ mode: s.mode, key: s.key, host_url: s.host_url, world: s.world, character: s.character }),
     });
     if (r.ok) { setS(await r.json()); setMsg("Saved"); } else setMsg(`Save failed: ${(await r.json()).detail}`);
     setTimeout(() => setMsg(""), 3000);
@@ -20,6 +25,26 @@ export default function Settings() {
 
   return (
     <section className="settings">
+      <h2>What to track</h2>
+      <div className="box">
+        {s.mode !== "client" && (
+          <div className="kv"><span>World</span>
+            <select value={s.world} onChange={(e) => set({ world: e.target.value })}>
+              <option value="auto">Most recently saved</option>
+              {s.worlds.map((w) => (
+                <option key={w.file} value={w.file}>{w.file} (saved {when(w.saved_at)})</option>
+              ))}
+            </select></div>
+        )}
+        <div className="kv"><span>Character</span>
+          <select value={s.character} onChange={(e) => set({ character: e.target.value })}>
+            <option value="auto">Most recently played</option>
+            {s.characters.map((c) => (
+              <option key={c.file} value={c.file}>{c.name ?? c.file} ({c.file})</option>
+            ))}
+          </select></div>
+        {s.mode === "client" && <div className="muted small">The world comes from the host's PC.</div>}
+      </div>
       <h2>Playing with a partner</h2>
       {(["solo", "host", "client"] as const).map((m) => (
         <label key={m} className="radio">

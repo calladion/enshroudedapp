@@ -49,7 +49,7 @@ footer { text-align:center; margin-top:16px; }
 .box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; margin:8px 0; }
 .kv { display:flex; align-items:center; gap:8px; margin:6px 0; }
 .kv span { width:100px; color:var(--muted); font-size:13px; }
-.kv input, .kv code { flex:1; background:#0c0f12; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 8px; font:13px Consolas, monospace; }
+.kv input, .kv code, .kv select { flex:1; background:#0c0f12; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 8px; font:13px Consolas, monospace; }
 .actions { margin:10px 0; }
 button.primary { background:#2b5fad; color:#fff; border:0; border-radius:6px; padding:6px 16px; cursor:pointer; }
 code { font-family: Consolas, monospace; font-size: 12px; }

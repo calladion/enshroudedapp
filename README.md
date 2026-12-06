@@ -59,8 +59,8 @@ shown in a native window (Edge WebView2 via pywebview), packaged with PyInstalle
 - `frontend/`: the UI. `packaging/`: exe and installer build. Every merge to `main` builds a release.
 
 Saves are looked for in Steam's `userdata\<id>\1203620\remote` (Steam Cloud) and
-`Saved Games\keen games\Enshrouded\default`. The newest `character*.ksd` and `world*.ksd` are used unless the
-config names them.
+`Saved Games\keen games\Enshrouded\default`. The world defaults to `world0.ksd` and the character to the most recently played one; pick
+others under Settings → What to track.
 
 ## Development
 

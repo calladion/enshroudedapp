@@ -15,7 +15,7 @@ DEFAULT_CONFIG = '''# ShroudStock config. Saved changes are picked up automatica
 [saves]
 dir = "auto"         # or e.g. 'C:\\Program Files (x86)\\Steam\\userdata\\<id>\\1203620\\remote'
 character = "auto"   # newest characterN.ksd, or a file name such as "character1.ksd"
-world = "auto"       # newest worldN.ksd, or a file name such as "world0.ksd"
+world = "world0.ksd" # which world to track, or "auto" for the most recently saved one
 
 [server]
 port = 47120
@@ -152,13 +152,16 @@ def _toml_str(v: str) -> str:
 
 
 def update_share(path: Path, mode: str, key: str, host_url: str) -> None:
-    """Rewrite the [share] values in place, keeping the rest of the file and its comments."""
+    update_section(path, "share", {"mode": mode, "key": key, "host_url": host_url})
+
+
+def update_section(path: Path, section: str, vals: dict[str, str]) -> None:
+    """Rewrite string values of one [section] in place, keeping the rest of the file and its comments."""
     import re
     text = path.read_text(encoding="utf-8")
-    vals = {"mode": mode, "key": key, "host_url": host_url}
-    m = re.search(r"(?ms)^\[share\]\s*$(.*?)(?=^\[|\Z)", text)
+    m = re.search(rf"(?ms)^\[{section}\]\s*$(.*?)(?=^\[|\Z)", text)
     if not m:
-        text = text.rstrip() + "\n\n[share]\n" + "".join(f"{k} = {_toml_str(v)}\n" for k, v in vals.items())
+        text = text.rstrip() + f"\n\n[{section}]\n" + "".join(f"{k} = {_toml_str(v)}\n" for k, v in vals.items())
     else:
         body = m.group(1)
         for k, v in vals.items():
