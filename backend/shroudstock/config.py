@@ -168,3 +168,33 @@ def update_section(path: Path, section: str, vals: dict[str, str]) -> None:
         text = text[:m.start(1)] + body + text[m.end(1):]
     tomllib.loads(text)  # never write a broken file
     path.write_text(text, encoding="utf-8")
+
+
+def watch_to_toml(w: Watch) -> str:
+    out = ["[[watch]]", f"group = {_toml_str(w.group)}", f"label = {_toml_str(w.label)}"]
+    for key in ("items", "match", "exclude"):
+        vals = getattr(w, key)
+        if vals:
+            out.append(f"{key} = [" + ", ".join(_toml_str(v) for v in vals) + "]")
+    out.append(f"min = {int(w.min)}")
+    if w.carry:
+        out.append(f"carry = {int(w.carry)}")
+    return "\n".join(out) + "\n"
+
+
+def write_watchlist(path: Path, watches: list[Watch]) -> None:
+    """Replace every [[watch]] entry, keeping everything above the first one (settings, comments)."""
+    import re
+    text = path.read_text(encoding="utf-8")
+    m = re.search(r"(?m)^\[\[watch\]\]", text)
+    head = text[:m.start()] if m else text.rstrip() + "\n\n"
+    # any non-watch tables that followed the watch entries are kept after them
+    tail = ""
+    if m:
+        rest = text[m.start():]
+        other = re.search(r"(?m)^\[(?!\[watch\]\])[^\[]", rest)
+        if other:
+            tail = "\n" + rest[other.start():]
+    new = head + "\n".join(watch_to_toml(w) for w in watches) + tail
+    tomllib.loads(new)  # never write a broken file
+    path.write_text(new, encoding="utf-8")

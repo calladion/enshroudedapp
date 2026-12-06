@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .config import Config, Watch
 from .inventory import Holdings, add_world_dict, read_character, read_world
-from .items import ItemDB
+from .items import ItemDB, category_of
 from .locate import resolve
 
 
@@ -71,7 +71,9 @@ def build_snapshot(cfg: Config, db: ItemDB, remote_world: dict | None = None) ->
         "summary": {s: sum(r["status"] == s for r in rows) for s in ("short", "grab", "ok")},
         "watch": rows,
         "inventory": sorted(
-            ({"id": f"{i:08x}", "name": db.name(i), "carried": h.on_character[i], "chests": h.in_chests[i]}
+            ({"id": f"{i:08x}", "name": db.name(i), "carried": h.on_character[i], "chests": h.in_chests[i],
+              "category": category_of(db, i), "max_stack": db.stack.get(i, 0),
+              "where": [{"place": k, "qty": v} for k, v in sorted(h.locations[i].items())]}
              for i in h.all_items()), key=lambda r: r["name"].lower()),
         "parse_ms": round((time.perf_counter() - t0) * 1000, 1),
         "built_at": time.time(),
