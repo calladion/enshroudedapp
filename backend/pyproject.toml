@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shroudstock"
+version = "0.1.0"
+description = "Enshrouded stock tracker: watches your saves and flags what to craft before heading out"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "watchdog>=4.0",
+  "xxhash>=3.0",
+  "zstandard>=0.22",
+]
+
+[project.optional-dependencies]
+app = ["pywebview>=5.0"]
+dev = ["pytest", "httpx", "pyinstaller>=6.0"]
+
+[project.scripts]
+shroudstock = "shroudstock.cli:main"
+
+[project.gui-scripts]
+shroudstock-app = "shroudstock.app:run_app"
+
+[tool.setuptools.packages.find]
+include = ["shroudstock*"]
+
+[tool.setuptools.package-data]
+shroudstock = ["data/*.csv", "web/*", "web/assets/*"]

@@ -1,0 +1,119 @@
+"""FastAPI backend: REST + long-poll, serves the built dashboard."""
+from __future__ import annotations
+
+import asyncio
+import hmac
+from pathlib import Path
+
+import secrets
+import socket
+
+from fastapi import Body, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import __version__
+from .config import update_section, update_share
+from .locate import list_saves
+from .tracker import Tracker
+
+
+def lan_ip() -> str:
+    """This PC's address on the home network (no traffic is sent)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("192.168.255.255", 1))
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+WEB_DIR = Path(__file__).parent / "web"
+
+
+def create_app(tracker: Tracker) -> FastAPI:
+    app = FastAPI(title="ShroudStock", version=__version__)
+
+    @app.middleware("http")
+    async def local_only(request: Request, call_next):
+        # Other machines may only reach the share endpoints, and only in host mode.
+        client = request.client.host if request.client else ""
+        if client not in ("127.0.0.1", "::1", "localhost") \
+                and not request.url.path.startswith("/api/share/"):
+            return JSONResponse({"detail": "local access only"}, status_code=403)
+        return await call_next(request)
+
+    def check_key(key: str | None):
+        cfg = tracker.cfg
+        if cfg.share_mode != "host":
+            raise HTTPException(404, "sharing is off on this PC")
+        if not cfg.share_key or not key or not hmac.compare_digest(key, cfg.share_key):
+            raise HTTPException(403, "wrong share key")
+
+    @app.get("/api/share/changes")
+    async def share_changes(since: int = Query(0), timeout: float = Query(25.0, le=60),
+                            x_shroudstock_key: str | None = Header(None)):
+        check_key(x_shroudstock_key)
+        await asyncio.to_thread(tracker.wait_for_change, since, timeout)
+        if tracker.version <= since:
+            return {"changed": False, "version": tracker.version}
+        return {"changed": True, "version": tracker.version, "world": tracker.shared_world}
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": tracker.error is None, "version": tracker.version, "error": tracker.error,
+                "app_version": __version__}
+
+    @app.get("/api/stock")
+    def stock():
+        return tracker.snapshot
+
+    @app.get("/api/changes/longpoll")
+    async def longpoll(since: int = Query(0), timeout: float = Query(25.0, le=60)):
+        snap = await asyncio.to_thread(tracker.wait_for_change, since, timeout)
+        if snap.get("version", 0) <= since:
+            return JSONResponse({"changed": False, "version": snap.get("version", 0)})
+        return {"changed": True, **snap}
+
+    @app.post("/api/refresh")
+    def refresh():
+        tracker.refresh()
+        return {"version": tracker.version}
+
+    @app.get("/api/settings")
+    def get_settings():
+        c = tracker.cfg
+        saves = list_saves(c.save_dir)
+        return {"config_path": str(c.path), "mode": c.share_mode, "key": c.share_key,
+                "host_url": c.host_url, "port": c.port, "lan_url": f"http://{lan_ip()}:{c.port}",
+                "world": c.world, "character": c.character, **saves}
+
+    @app.put("/api/settings")
+    def put_settings(body: dict = Body(...)):
+        mode = body.get("mode", "solo")
+        if mode not in ("solo", "host", "client"):
+            raise HTTPException(400, "mode must be solo, host or client")
+        key = str(body.get("key") or "").strip()
+        if mode == "host" and not key:
+            key = secrets.token_urlsafe(9)
+        host_url = str(body.get("host_url") or "").strip().rstrip("/")
+        if host_url and not host_url.startswith("http"):
+            host_url = "http://" + host_url
+        if mode == "client" and host_url.count(":") < 2:
+            host_url = f"{host_url}:47120"   # default port
+        update_share(tracker.cfg.path, mode, key, host_url)
+        saves = {k: str(body[k]) for k in ("world", "character") if body.get(k)}
+        if saves:
+            update_section(tracker.cfg.path, "saves", saves)
+        tracker.refresh()
+        return get_settings()
+
+    if WEB_DIR.is_dir():
+        app.mount("/assets", StaticFiles(directory=WEB_DIR / "assets"), name="assets")
+
+        @app.get("/")
+        def index():
+            return FileResponse(WEB_DIR / "index.html")
+
+    return app
