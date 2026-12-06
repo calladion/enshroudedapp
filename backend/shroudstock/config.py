@@ -20,9 +20,6 @@ world = "world0.ksd" # which world to track, or "auto" for the most recently sav
 [server]
 port = 47120
 
-[window]
-always_on_top = false
-
 # Sharing your world with a playing partner.
 #   mode = "solo"   just this PC
 #   mode = "host"   read the world here and share its chests with your partner's app
@@ -109,7 +106,6 @@ class Config:
     character: str = "auto"
     world: str = "auto"
     port: int = 47120
-    always_on_top: bool = False
     share_mode: str = "solo"
     share_key: str = ""
     host_url: str = ""
@@ -128,7 +124,7 @@ def load_config(path: Path | None = None) -> Config:
     path = Path(path) if path else ensure_config()
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     saves, server = data.get("saves", {}), data.get("server", {})
-    window, share = data.get("window", {}), data.get("share", {})
+    share = data.get("share", {})
     watches = []
     for w in data.get("watch", []):
         watches.append(Watch(
@@ -141,7 +137,6 @@ def load_config(path: Path | None = None) -> Config:
     return Config(
         save_dir=str(saves.get("dir", "auto")), character=str(saves.get("character", "auto")),
         world=str(saves.get("world", "auto")), port=int(server.get("port", 47120)),
-        always_on_top=bool(window.get("always_on_top", False)),
         share_mode=str(share.get("mode", "solo")).lower(), share_key=str(share.get("key", "")),
         host_url=str(share.get("host_url", "")).rstrip("/"), watch=watches, path=path,
     )

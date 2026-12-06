@@ -23,7 +23,7 @@ def test_character_and_world():
     assert by_name["Steel Arrow"] == 217
     assert by_name["Stun Arrow"] == 167
     assert by_name["Ultimate Health Potion"] == 2
-    assert h.chest_count == 4
+    assert h.chest_count == 8  # 4 chests, a tiny chest and 3 station/storage inventories
     assert {db.name(i): q for i, q in h.in_chests.items()}["Runes"] == 817
 
 
@@ -56,3 +56,23 @@ def test_update_share_keeps_comments(tmp_path):
     assert "# ShroudStock config." in text
     cfg = load_config(p)
     assert cfg.share_mode == "host" and cfg.share_key == 'k"ey' and len(cfg.watch) == 7
+
+
+def test_world_finds_chests_with_any_kind_byte():
+    """world0-style containers use kind bytes other than 0x03 and unknown container ids."""
+    import struct
+    from shroudstock.inventory import find_containers
+    rev = {v: k for k, v in db.names.items()}
+    rec = lambda slot, name, qty: struct.pack("<BIHB", slot, rev[name], qty, 0)
+    blob = (b"\x00" * 8 + struct.pack("<I", 0xDEADBEEF) + b"\x07\x02"
+            + rec(0, "Steel Arrow", 300) + rec(3, "Chicken Soup", 5) + b"\x00" * 8)
+    [(cid, recs)] = find_containers(blob, db)
+    assert cid == 0xDEADBEEF and [(r.slot, r.qty) for r in recs] == [(0, 300), (3, 5)]
+
+
+def test_js_api_has_no_public_state():
+    """pywebview walks public attributes of js_api; a public window ref froze v0.1.3."""
+    from shroudstock.app import Api
+    api = Api(Path("x.toml"))
+    public = [k for k in vars(api) if not k.startswith("_")]
+    assert public == []

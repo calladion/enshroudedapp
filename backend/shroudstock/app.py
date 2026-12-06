@@ -45,24 +45,23 @@ def _start_backend(config_path: Path | None) -> int:
 
 
 class Api:
-    """Functions the UI can call through window.pywebview.api."""
+    """Functions the UI can call through window.pywebview.api.
+
+    pywebview walks every public attribute of this object to expose it to JavaScript, so
+    state must stay in underscore attributes. A public reference to the window made it walk
+    the whole window object and freeze the app (v0.1.3).
+    """
 
     def __init__(self, cfg_path: Path):
-        self.cfg_path = cfg_path
-        self.window = None
-
-    def set_on_top(self, on: bool):
-        self.window.on_top = bool(on)
-        _save_state(self.window, on_top=bool(on))
-        return bool(on)
+        self._cfg_path = cfg_path
 
     def open_config(self):
         import os
-        os.startfile(str(self.cfg_path))  # type: ignore[attr-defined]  # Windows: opens in the default editor
+        os.startfile(str(self._cfg_path))  # type: ignore[attr-defined]  # Windows: opens in the default editor
 
     def open_config_folder(self):
         import os
-        os.startfile(str(self.cfg_path.parent))  # type: ignore[attr-defined]
+        os.startfile(str(self._cfg_path.parent))  # type: ignore[attr-defined]
 
 
 def _load_state() -> dict:
@@ -72,43 +71,49 @@ def _load_state() -> dict:
         return {}
 
 
-def _save_state(window, **extra) -> None:
+def _save_state(window) -> None:
     st = _load_state()
     try:
         st.update({"x": window.x, "y": window.y, "width": window.width, "height": window.height})
     except Exception:
         pass
-    st.update(extra)
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(st))
 
 
 def _log_to_file() -> None:
-    """A windowed exe has no console: send output and errors to a log file."""
+    """Always keep a log next to the config, and dump stack traces there on a crash or hang."""
+    import faulthandler
     import logging
     import sys
-    if sys.stdout is None or sys.stderr is None:
-        APP_DIR.mkdir(parents=True, exist_ok=True)
-        f = open(APP_DIR / "shroudstock.log", "a", buffering=1, encoding="utf-8")
-        sys.stdout = sys.stdout or f
-        sys.stderr = sys.stderr or f
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    APP_DIR.mkdir(parents=True, exist_ok=True)
+    f = open(APP_DIR / "shroudstock.log", "a", buffering=1, encoding="utf-8")
+    if sys.stdout is None:
+        sys.stdout = f
+    if sys.stderr is None:
+        sys.stderr = f
+    faulthandler.enable(f)
+    logging.basicConfig(level=logging.INFO, handlers=[logging.StreamHandler(f)],
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
 def run_app(config_path: Path | None = None) -> int:
     import webview
 
     _log_to_file()
+    import logging
+    log = logging.getLogger("shroudstock")
+    log.info("starting ShroudStock")
     cfg = load_config(config_path)
     port = _start_backend(config_path)
     st = _load_state()
-    api = Api(cfg.path)
+    log.info("backend on port %s, opening window", port)
     window = webview.create_window(
-        "ShroudStock", f"http://127.0.0.1:{port}/", js_api=api,
+        "ShroudStock", f"http://127.0.0.1:{port}/", js_api=Api(cfg.path),
         width=st.get("width", 480), height=st.get("height", 860), x=st.get("x"), y=st.get("y"),
-        min_size=(360, 400), on_top=st.get("on_top", cfg.always_on_top), background_color="#101317",
+        min_size=(360, 400), background_color="#101317",
     )
-    api.window = window
     window.events.closing += lambda: _save_state(window)
     webview.start()
+    log.info("window closed")
     return 0
