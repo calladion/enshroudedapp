@@ -14,11 +14,11 @@ autosaves.
 
 ## Install / upgrade
 
-Download `ShroudStock-Setup.exe` from the latest release and run it, or from PowerShell
-(needs the GitHub CLI while the repo is private):
+Download `ShroudStock-Setup.exe` from the [latest release](https://github.com/calladion/enshroudedapp/releases/latest)
+and run it, or install/upgrade from PowerShell in one line (stops the app, installs silently, restarts it):
 
 ```powershell
-gh release download --repo calladion/enshroudedapp -p ShroudStock-Setup.exe -D $env:TEMP --clobber; Start-Process "$env:TEMP\ShroudStock-Setup.exe" "/SILENT" -Wait
+irm https://raw.githubusercontent.com/calladion/enshroudedapp/main/packaging/upgrade.ps1 | iex
 ```
 
 ## Watch list
