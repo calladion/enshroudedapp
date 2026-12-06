@@ -57,23 +57,38 @@ def scan_runs(d: bytes, items: ItemDB, min_len: int = 1) -> list[list[Stack]]:
 
 
 def find_containers(d: bytes, items: ItemDB) -> list[tuple[int, list[Stack]]]:
-    """Containers in an entity section: <u32 container id> 03 <u8 count> records."""
-    found, i = [], d.find(b"\x03", 4)
-    while i >= 0 and i + 2 < len(d):
-        cid = struct.unpack_from("<I", d, i - 4)[0]
-        n = d[i + 1]
-        if n and cid in items:
-            p, recs, last, ok = i + 2, [], -1, True
-            for _ in range(n):
-                r, p2 = _record(d, p)
-                if r is None or r.item not in items or r.slot <= last or r.qty == 0:
-                    ok = False
-                    break
-                recs.append(r)
-                last, p = r.slot, p2
-            if ok:
-                found.append((cid, recs))
-        i = d.find(b"\x03", i + 1)
+    """Containers in an entity section: <u32 container id> <u8 kind> <u8 count> records.
+
+    The kind byte varies (3 small chests, 4/5/7 others), and newer items are missing from
+    the name list, so a container is accepted on structure: `count` valid records with
+    increasing slots, most of them known items.
+    """
+    found, i, n_d = [], 5, len(d)
+    known = items.names
+    while i < n_d - 9:
+        n = d[i]
+        # cheap pre-check: the first record must be a known item
+        if n == 0 or struct.unpack_from("<I", d, i + 2)[0] not in known:
+            i += 1
+            continue
+        p, recs, last, ok, hits = i + 1, [], -1, True, 0
+        for _ in range(n):
+            r, p2 = _record(d, p)
+            if r is None:
+                ok = False
+                break
+            cap = items.stack.get(r.item) or 9999
+            if r is None or r.qty == 0 or r.slot <= last or r.qty > max(cap, 1):
+                ok = False
+                break
+            hits += r.item in known
+            recs.append(r)
+            last, p = r.slot, p2
+        if ok and hits * 2 >= n:
+            found.append((struct.unpack_from("<I", d, i - 5)[0], recs))
+            i = p
+        else:
+            i += 1
     return found
 
 
@@ -115,8 +130,9 @@ def read_world(path: Path, items: ItemDB, h: Holdings) -> None:
         if not sec.name.startswith("entity_chunk"):
             continue
         for cid, recs in find_containers(sec.body, items):
-            seen[cid] += 1
-            label = f"{items.name(cid)} #{seen[cid]}"
+            kind = items.names.get(cid) or "Container"
+            seen[kind] += 1
+            label = f"{kind} #{seen[kind]}"
             h.chest_count += 1
             for s in recs:
                 h.in_chests[s.item] += s.qty

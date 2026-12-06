@@ -61,7 +61,6 @@ export default function App() {
   const [tab, setTab] = useState<"watch" | "inv" | "settings">("watch");
   const [q, setQ] = useState("");
   const [onlyProblems, setOnlyProblems] = useState(false);
-  const [onTop, setOnTop] = useState(false);
   const [hasDesk, setHasDesk] = useState(!!window.pywebview);
   useEffect(() => {
     const f = () => setHasDesk(true);
@@ -112,8 +111,6 @@ export default function App() {
           )}
           {hasDesk && (
             <>
-              <button title="Keep this window above the game" className={onTop ? "on" : ""}
-                onClick={async () => setOnTop(!!(await desk()!.set_on_top(!onTop)))}>📌</button>
               <button title="Edit watch list (config.toml)" onClick={() => desk()!.open_config()}>✎</button>
             </>
           )}
