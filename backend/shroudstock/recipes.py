@@ -291,7 +291,7 @@ def blockers(stock: dict[str, int], known: set[str] | None = None) -> dict:
                                        "farm": is_farmable(k)})
                 e["need"] = max(e["need"], v)
                 e["blocks"].append(name)
-    return {"recipes": len(RECIPES) if known is None else len(known & set(RECIPES)),
+    return {"recipes": len(RECIPES) if known is None else len(known & set(RECIPES)), "known_only": known is not None,
             "blocked": sorted(blocked, key=lambda b: b["name"]),
             "raw": sorted(raw.values(), key=lambda e: (-len(e["blocks"]), e["name"]))}
 

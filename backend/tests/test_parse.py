@@ -157,3 +157,22 @@ def test_gathered_classification():
         assert g(n), n
     for n in ("Steel Bars", "Twigs", "Fabric", "Forest Beet", "Beet Seedling", "Steel Arrow", "Spice"):
         assert not g(n), n
+
+
+def test_parse_knowledge():
+    import struct
+    from shroudstock.inventory import CRAFTED, parse_knowledge
+    body = struct.pack("<II3I3I", 1, 3, 10, 20, 30, 7, 5, 1)
+    k = parse_knowledge(body)
+    assert k == {10: 7, 20: 5, 30: 1}
+    assert [i for i, f in k.items() if f & CRAFTED] == [10]
+    assert parse_knowledge(b"\x01\x00\x00\x00\xff\x00\x00\x00") == {}   # truncated
+
+
+@need_saves
+def test_character_knowledge():
+    from shroudstock.inventory import CRAFTED
+    k = {}
+    read_character(SAVES / "character1.ksd", db, Holdings(), k)
+    crafted = {db.name(i) for i, f in k.items() if f & CRAFTED}
+    assert "Steel Arrow" in crafted and "Iron Ore" not in crafted

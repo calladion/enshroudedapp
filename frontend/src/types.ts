@@ -19,7 +19,7 @@ export interface Snapshot {
   remote?: { ok: boolean; error: string | null; host: string };
 }
 export interface Blockers {
-  recipes: number;
+  recipes: number; known_only: boolean;
   blocked: { name: string; station: string; short: Record<string, number> }[];
   raw: { name: string; have: number; need: number; blocks: string[]; farm: boolean }[];
 }

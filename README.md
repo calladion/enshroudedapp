@@ -45,7 +45,8 @@ Row colours: **red / Craft N** = not enough anywhere, **amber / Grab N** = enoug
 Every gathered material (ore, coal, feathers, logs...) and every farmable crop or animal product, as icons.
 An icon turns red when some recipe can't be made with what you have: ShroudStock works each recipe back
 to raw materials (using bars, twigs, spice and other intermediates you already have first), and anything
-short for one batch is flagged. Click an icon to see which recipes it's holding up; on Farming you also see
+short for one batch is flagged. Only recipes you've crafted yourself count: the character save's
+`player_knowledge` table marks those (station outputs like bars are reached through the recipe tree). Click an icon to see which recipes it's holding up; on Farming you also see
 your seedlings, or what the Seedbed needs to make more. Recipe data lives in `backend/shroudstock/recipes.py`.
 
 ## Playing with a partner (same home network)
