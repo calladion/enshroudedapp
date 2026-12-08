@@ -226,6 +226,9 @@ def _load() -> tuple[dict[str, Recipe], dict[str, Seedbed]]:
 
 
 RECIPES, SEEDBED = _load()
+# Seedbed crafts are recipes too (you craft seedlings), so a known seedling recipe can need sand, soil...
+for _sb in SEEDBED.values():
+    RECIPES.setdefault(_sb.seedling, Recipe(_sb.seedling, _sb.yields, {_sb.produce: 1, **_sb.extra}, "Seedbed"))
 
 
 def group_members(group: str, names: list[str]) -> list[str]:
@@ -269,7 +272,7 @@ def expand(item: str, qty: int, stock: dict[str, int]) -> dict[str, int]:
     return need
 
 
-def blockers(stock: dict[str, int], known: set[str] | None = None) -> dict:
+def blockers(stock: dict[str, int], known: set[str] | None = None, discovered: set[str] | None = None) -> dict:
     """For every recipe (or only known ones), can one batch be made from what's in stock?
 
     Returns recipes that can't be made, with the raw materials that are short, and per raw material
@@ -281,7 +284,8 @@ def blockers(stock: dict[str, int], known: set[str] | None = None) -> dict:
         if known is not None and name not in known:
             continue
         need = expand(name, r.count, stock)
-        short = {k: v - have_of(k, stock) for k, v in need.items() if v > have_of(k, stock)}
+        short = {k: v - have_of(k, stock) for k, v in need.items() if v > have_of(k, stock)
+                 and (discovered is None or k in GROUPS or k in discovered)}   # never flag what you've never found
         if not short:
             continue
         blocked.append({"name": name, "station": r.station, "short": short})

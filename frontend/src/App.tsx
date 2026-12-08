@@ -130,7 +130,7 @@ export default function App() {
       )}
 
       {tab === "settings" && <Settings />}
-      {tab === "gathered" && <GatheredTab blockers={snap.blockers} items={snap.inventory} />}
+      {tab === "gathered" && <GatheredTab blockers={snap.blockers} items={snap.inventory} out={snap.gathered_out ?? []} />}
       {tab === "farming" && <FarmingTab blockers={snap.blockers} crops={snap.farming} items={snap.inventory} />}
       {tab === "chests" && <ChestsTab data={timers} />}
       {tab === "inv" && <ItemGrid items={snap.inventory} watch={snap.watch}

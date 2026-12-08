@@ -66,7 +66,7 @@ def test_world_finds_chests_with_any_kind_byte():
     rec = lambda slot, name, qty: struct.pack("<BIHB", slot, rev[name], qty, 0)
     blob = (b"\x00" * 8 + struct.pack("<I", 0xDEADBEEF) + b"\x07\x02"
             + rec(0, "Steel Arrow", 300) + rec(3, "Chicken Soup", 5) + b"\x00" * 8)
-    [(cid, recs)] = find_containers(blob, db)
+    [(cid, recs, _)] = find_containers(blob, db)
     assert cid == 0xDEADBEEF and [(r.slot, r.qty) for r in recs] == [(0, 300), (3, 5)]
 
 
@@ -144,6 +144,15 @@ def test_blockers_and_farming():
     assert row["seedlings"] == 3 and row["need"] == 5
     assert {s["name"]: s["have"] for s in row["seedbed"]} == {"Forest Beet": 2, "Farm Soil": 10}
     assert blockers({**stock, "Forest Beet": 9}, known={"Chicken Soup"})["blocked"] == []
+    # an ingredient you've never discovered isn't flagged
+    nb = blockers(stock, known={"Chicken Soup"}, discovered={"Salt", "Raw Bird Meat", "Bell Pepper"})
+    assert nb["blocked"] == [] and nb["raw"] == []
+
+
+def test_seedbed_is_a_recipe():
+    from shroudstock.recipes import blockers
+    b = blockers({"Aloe": 3, "Nitrate": 2}, known={"Aloe Seedling"})
+    assert [e["name"] for e in b["raw"]] == ["Sand (any)"]
 
 
 def test_gathered_classification():
@@ -176,3 +185,16 @@ def test_character_knowledge():
     read_character(SAVES / "character1.ksd", db, Holdings(), k)
     crafted = {db.name(i) for i, f in k.items() if f & CRAFTED}
     assert "Steel Arrow" in crafted and "Iron Ore" not in crafted
+
+
+def test_labelled_chest_and_big_stacks():
+    import struct
+    from shroudstock.inventory import find_containers, read_labels
+    rev = {v: k for k, v in db.names.items()}
+    labels = struct.pack("<I", 1) + struct.pack("<QI", 0x9B0C180237F7FB88, 4) + b"Wood"
+    assert read_labels(labels) == {0x9B0C180237F7FB88: "Wood"}
+    rec = lambda slot, name, qty: struct.pack("<BIHB", slot, rev[name], qty, 0)
+    blob = (b"\x00" * 8 + struct.pack("<Q", 0x9B0C180237F7FB88) + b"\x05\x02"
+            + rec(0, "Coconut", 635) + rec(1, "Farm Soil", 283) + b"\x00" * 8)
+    [(cid, recs, key)] = find_containers(blob, db)
+    assert key == 0x9B0C180237F7FB88 and cid == 0x9B0C1802 and [r.qty for r in recs] == [635, 283]

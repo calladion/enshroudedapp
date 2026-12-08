@@ -10,8 +10,9 @@ from .items import ItemDB
 from .ksd import read_save
 
 # Record: u8 slot, u32 item id, u16 qty, u8 flags, then optional blocks by flag.
-_OPT = ((0x01, 1), (0x02, 8), (0x08, 4), (0x10, 2), (0x20, 5))
-_KNOWN = 0x01 | 0x02 | 0x08 | 0x10 | 0x20
+# 0x04 (7 bytes) seen once, on a Portable Water Pump in Adam's world.
+_OPT = ((0x01, 1), (0x02, 8), (0x04, 7), (0x08, 4), (0x10, 2), (0x20, 5))
+_KNOWN = 0x01 | 0x02 | 0x04 | 0x08 | 0x10 | 0x20
 
 
 @dataclass
@@ -56,12 +57,15 @@ def scan_runs(d: bytes, items: ItemDB, min_len: int = 1) -> list[list[Stack]]:
     return runs
 
 
-def find_containers(d: bytes, items: ItemDB) -> list[tuple[int, list[Stack]]]:
+def find_containers(d: bytes, items: ItemDB) -> list[tuple[int, list[Stack], int]]:
     """Containers in an entity section: <u32 container id> <u8 kind> <u8 count> records.
 
+    Returns (container id, records, label key). A chest the player named has the u64 key of its
+    name (see read_labels) right before the kind byte; the u32 container id is its high half.
     The kind byte varies (3 small chests, 4/5/7 others), and newer items are missing from
     the name list, so a container is accepted on structure: `count` valid records with
-    increasing slots, most of them known items.
+    increasing slots, most of them known items. Stack sizes aren't checked against the item
+    list's max stack: real chests go past it (Coconut 100 vs 20, Farm Soil 283 vs 250).
     """
     found, i, n_d = [], 5, len(d)
     known = items.names
@@ -77,15 +81,15 @@ def find_containers(d: bytes, items: ItemDB) -> list[tuple[int, list[Stack]]]:
             if r is None:
                 ok = False
                 break
-            cap = items.stack.get(r.item) or 9999
-            if r is None or r.qty == 0 or r.slot <= last or r.qty > max(cap, 1):
+            if r.qty == 0 or r.slot <= last or r.qty > 9999:
                 ok = False
                 break
             hits += r.item in known
             recs.append(r)
             last, p = r.slot, p2
         if ok and hits * 2 >= n:
-            found.append((struct.unpack_from("<I", d, i - 5)[0], recs))
+            key = struct.unpack_from("<Q", d, i - 9)[0] if i >= 9 else 0
+            found.append((struct.unpack_from("<I", d, i - 5)[0], recs, key))
             i = p
         else:
             i += 1
@@ -142,16 +146,32 @@ def read_character(path: Path, items: ItemDB, h: Holdings, knowledge: dict | Non
     return name
 
 
+def read_labels(body: bytes) -> dict[int, str]:
+    """custom_strings: u32 count, then per entry u64 key, u32 length, utf-8 text (chest and base names)."""
+    out, p = {}, 4
+    if len(body) < 4:
+        return out
+    for _ in range(struct.unpack_from("<I", body, 0)[0]):
+        if p + 12 > len(body):
+            break
+        key, n = struct.unpack_from("<QI", body, p)
+        p += 12
+        out[key] = body[p:p + n].decode("utf-8", "replace")
+        p += n
+    return out
+
+
 def read_world(path: Path, items: ItemDB, h: Holdings) -> None:
     secs = read_save(path)
+    labels = read_labels(secs["custom_strings"].body) if "custom_strings" in secs else {}
     seen = Counter()
     for sec in secs.values():
         if not sec.name.startswith("entity_chunk"):
             continue
-        for cid, recs in find_containers(sec.body, items):
-            kind = items.names.get(cid) or "Container"
+        for cid, recs, key in find_containers(sec.body, items):
+            kind = labels.get(key) or items.names.get(cid) or "Container"
             seen[kind] += 1
-            label = f"{kind} #{seen[kind]}"
+            label = kind if key in labels and seen[kind] == 1 else f"{kind} #{seen[kind]}"
             h.chest_count += 1
             for s in recs:
                 h.in_chests[s.item] += s.qty

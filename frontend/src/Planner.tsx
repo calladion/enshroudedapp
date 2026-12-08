@@ -6,6 +6,7 @@ import type { Blockers, Crop, InvRow, Where } from "./types";
 interface Tile {
   name: string; have: number; category: string; need: number; blocks: string[];
   where: Where[]; crop?: Crop;
+  out?: boolean;   // had some before, none now
 }
 
 function CropHow({ c }: { c: Crop }) {
@@ -36,6 +37,8 @@ function TileGrid({ tiles, noun, recipes, knownOnly, verb }: {
   const lowList = useMemo(() => tiles.filter((t) => t.blocks.length)
     .sort((a, b) => b.blocks.length - a.blocks.length || a.name.localeCompare(b.name)), [tiles]);
   const low = lowList.length;
+  const outList = useMemo(() => tiles.filter((t) => t.out && !t.blocks.length)
+    .sort((a, b) => a.name.localeCompare(b.name)), [tiles]);
 
   return (
     <section>
@@ -62,6 +65,18 @@ function TileGrid({ tiles, noun, recipes, knownOnly, verb }: {
             </div>
           ))}
         </div>
+        {outList.length > 0 && <>
+          <h2>None left ({outList.length})</h2>
+          <div className="todo-list">
+            {outList.map((t) => (
+              <div key={t.name} className={`todo-item ${sel?.name === t.name ? "sel" : ""}`} onClick={() => setSelName(t.name)}>
+                <span className="mini-icon" style={{ background: iconFor(t.category)[1] }}>{iconFor(t.category)[0]}</span>
+                <span className="todo-name">{t.name}</span>
+                <span className="todo-qty out"><b>0</b></span>
+              </div>
+            ))}
+          </div>
+        </>}
       </div>
       <h2>All {noun}</h2>
       <div className="tiles">
@@ -69,13 +84,13 @@ function TileGrid({ tiles, noun, recipes, knownOnly, verb }: {
           const [glyph, bg] = iconFor(t.category);
           const low = t.blocks.length > 0;
           return (
-            <div key={t.name} className={`tile ${low ? "short" : ""} ${sel?.name === t.name ? "sel" : ""}`}
+            <div key={t.name} className={`tile ${low ? "short" : t.out ? "out" : ""} ${sel?.name === t.name ? "sel" : ""}`}
               onClick={() => setSelName(t.name)}
               title={`${t.name}\n${t.have} in stock${low ? `\nNeed ${t.need} to make ${t.blocks.join(", ")}` : ""}`}>
               <div className="tile-icon" style={{ background: bg }}>
                 <span>{glyph}</span>
                 <b className="tile-qty">{t.have}</b>
-                {low && <i className="dot short" />}
+                {low ? <i className="dot short" /> : t.out && <i className="dot out" />}
               </div>
               <div className="tile-name">{t.name}</div>
             </div>
@@ -109,7 +124,9 @@ function TileGrid({ tiles, noun, recipes, knownOnly, verb }: {
   );
 }
 
-export function GatheredTab({ blockers, items }: { blockers: Blockers; items: InvRow[] }) {
+export function GatheredTab({ blockers, items, out }: {
+  blockers: Blockers; items: InvRow[]; out: { name: string; category: string }[];
+}) {
   const tiles = useMemo(() => {
     const m = new Map<string, Tile>();
     for (const i of items) if (i.gathered) {
@@ -118,18 +135,20 @@ export function GatheredTab({ blockers, items }: { blockers: Blockers; items: In
       t.where = [...t.where, ...i.where];
       m.set(i.name, t);
     }
+    for (const o of out) if (!m.has(o.name))
+      m.set(o.name, { name: o.name, have: 0, category: o.category, need: 0, blocks: [], where: [], out: true });
     for (const r of blockers.raw) if (!r.farm) {
       const t = m.get(r.name) ?? { name: r.name, have: r.have, category: "material", need: 0, blocks: [], where: [] };
       m.set(r.name, { ...t, have: r.have, need: r.need, blocks: r.blocks });
     }
     return [...m.values()];
-  }, [blockers, items]);
+  }, [blockers, items, out]);
   return <TileGrid tiles={tiles} noun="gathered materials" recipes={blockers.recipes} knownOnly={blockers.known_only} verb="Gather" />;
 }
 
 export function FarmingTab({ blockers, crops, items }: { blockers: Blockers; crops: Crop[]; items: InvRow[] }) {
   const tiles = useMemo(() => crops.map((c): Tile => ({
-    name: c.name, have: c.have, need: c.need, blocks: c.blocks, crop: c,
+    name: c.name, have: c.have, need: c.need, blocks: c.blocks, crop: c, out: c.had && c.have === 0,
     category: items.find((i) => i.name === c.name)?.category ?? (c.animal ? "animal" : "seed"),
     where: items.filter((i) => i.name === c.name).flatMap((i) => i.where),
   })), [crops, items]);
