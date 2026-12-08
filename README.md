@@ -49,6 +49,16 @@ short for one batch is flagged. Only recipes you've crafted yourself count: the 
 `player_knowledge` table marks those (station outputs like bars are reached through the recipe tree). Click an icon to see which recipes it's holding up; on Farming you also see
 your seedlings, or what the Seedbed needs to make more. Recipe data lives in `backend/shroudstock/recipes.py`.
 
+## Chest respawn timers
+
+The **Chests** tab counts down until a looted world chest can be farmed again. Press **Ctrl+Alt+C**
+anywhere (also in game) right after looting a chest, or click **+ Just opened a chest**. The newest
+timer is on top; click a name to rename it, pick another respawn time per chest, and press
+**Looted again** to restart it. The app chimes when a timer runs out. Default respawn time is 30
+minutes (chests only respawn while you are away from that area). The saves don't record which
+world chests were looted, so timers are started by hand. Timers live in `timers.json` next to the
+config; `shroudstock chests [--start LABEL] [--format json]` lists or starts them from scripts.
+
 ## Playing with a partner (same home network)
 
 1. Host (the PC with the world save): Settings → *Host*, Save. Note the address and share key shown.

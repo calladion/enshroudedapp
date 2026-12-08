@@ -108,3 +108,20 @@ footer { text-align:center; margin-top:16px; }
 .todo-qty b { color: var(--short); }
 .mini-icon { width:22px; height:22px; border-radius:5px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; }
 .grid-tools .badge, .grid-tools .toggle { align-self:center; }
+
+/* Chest timers */
+.chests .hint { margin:6px 2px 10px; }
+.chests .mins { width:56px; background:#0c0f12; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:2px 6px; font:inherit; }
+.row.timer { cursor:default; }
+.row.timer.wait { border-left-color: var(--carried); }
+.row.timer.latest { box-shadow: 0 0 0 1px #4a5666; }
+.row.timer .label { cursor:text; }
+.countdown { font-size:20px; font-weight:600; font-variant-numeric: tabular-nums; }
+.countdown.ready-now { color: var(--ok); }
+.fill.done { background: var(--ok); }
+.timer-actions { display:flex; align-items:center; gap:6px; margin-top:4px; }
+.timer-actions select { padding:2px 4px; font-size:12px; }
+.timer-actions button { padding:2px 8px; font-size:12px; }
+.rename { flex:1; background:#0c0f12; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:2px 6px; font:inherit; }
+header nav button { white-space:nowrap; }
+.pill { display:inline-block; margin-left:6px; min-width:18px; padding:0 5px; border-radius:9px; background:var(--ok); color:#06130c; font-size:11px; font-weight:700; line-height:18px; }

@@ -62,6 +62,22 @@ def cmd_items(args) -> int:
     return 0
 
 
+def cmd_chests(args) -> int:
+    from .timers import Timers
+    t = Timers()
+    if args.start is not None:
+        t.add(args.start, args.minutes)
+    st = t.state()
+    if args.format == "json":
+        print(json.dumps(st, indent=2))
+        return 0
+    for x in st["timers"]:
+        r = int(x["remaining"])
+        left = "READY" if r <= 0 else f"{r // 60}:{r % 60:02d} left"
+        print(f"{left:>12}  {x['label']}")
+    return 0
+
+
 def cmd_serve(args) -> int:
     import uvicorn
     from .server import create_app
@@ -92,12 +108,18 @@ def main(argv=None) -> int:
     s.add_argument("--port", type=int)
     s.add_argument("--host", default="0.0.0.0")
     s.add_argument("--browser", action="store_true", help="also open the UI in a browser")
+    ch = sub.add_parser("chests", help="chest respawn timers (list, or --start to add one)")
+    ch.add_argument("--start", nargs="?", const="", metavar="LABEL", help="start a timer for a chest just opened")
+    ch.add_argument("--minutes", type=float, help="respawn time for --start (default: the app's setting)")
+    ch.add_argument("--format", choices=["text", "json"], default="text")
     sub.add_parser("config", help="print the config path (creates it if missing)")
     args = p.parse_args(argv)
     if args.cmd == "check":
         return cmd_check(args)
     if args.cmd == "items":
         return cmd_items(args)
+    if args.cmd == "chests":
+        return cmd_chests(args)
     if args.cmd == "config":
         print(ensure_config(args.config) if args.config else ensure_config())
         return 0
