@@ -57,6 +57,17 @@ def scan_runs(d: bytes, items: ItemDB, min_len: int = 1) -> list[list[Stack]]:
     return runs
 
 
+# Kind bytes seen on real containers (chests, stations, feeders, animals). Other values come from byte
+# runs elsewhere in an entity section that happen to parse as records.
+_CONTAINER_KINDS = range(1, 8)
+# The game stacks more than items.csv says (Coconut 100 vs 20, Farm Soil 283 vs 250), so a stack may go
+# past the listed size, but only so far: real chests in Adam's world stay within 5x, while misreads land
+# at 30x and more (4096 Wooden Chairs, 6143 Saffron Seedlings).
+_STACK_TOLERANCE = 10
+_UNKNOWN_STACK = 999
+_MAX_QTY = 9999
+
+
 def find_containers(d: bytes, items: ItemDB) -> list[tuple[int, list[Stack], int]]:
     """Containers in an entity section: <u32 container id> <u8 kind> <u8 count> records.
 
@@ -64,15 +75,15 @@ def find_containers(d: bytes, items: ItemDB) -> list[tuple[int, list[Stack], int
     name (see read_labels) right before the kind byte; the u32 container id is its high half.
     The kind byte varies (3 small chests, 4/5/7 others), and newer items are missing from
     the name list, so a container is accepted on structure: `count` valid records with
-    increasing slots, most of them known items. Stack sizes aren't checked against the item
-    list's max stack: real chests go past it (Coconut 100 vs 20, Farm Soil 283 vs 250).
+    increasing slots, quantities within _STACK_TOLERANCE x the item's listed stack size, most of
+    them known items, and a kind byte of 1-7.
     """
     found, i, n_d = [], 5, len(d)
     known = items.names
     while i < n_d - 9:
         n = d[i]
-        # cheap pre-check: the first record must be a known item
-        if n == 0 or struct.unpack_from("<I", d, i + 2)[0] not in known:
+        # cheap pre-check: the first record must be a known item and the kind byte plausible
+        if n == 0 or d[i - 1] not in _CONTAINER_KINDS or struct.unpack_from("<I", d, i + 2)[0] not in known:
             i += 1
             continue
         p, recs, last, ok, hits = i + 1, [], -1, True, 0
@@ -81,7 +92,8 @@ def find_containers(d: bytes, items: ItemDB) -> list[tuple[int, list[Stack], int
             if r is None:
                 ok = False
                 break
-            if r.qty == 0 or r.slot <= last or r.qty > 9999:
+            limit = min(_MAX_QTY, max(items.stack.get(r.item) or _UNKNOWN_STACK, 1) * _STACK_TOLERANCE)
+            if r.qty == 0 or r.slot <= last or r.qty > limit:
                 ok = False
                 break
             hits += r.item in known
