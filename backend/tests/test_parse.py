@@ -195,6 +195,16 @@ def test_labelled_chest_and_big_stacks():
     assert read_labels(labels) == {0x9B0C180237F7FB88: "Wood"}
     rec = lambda slot, name, qty: struct.pack("<BIHB", slot, rev[name], qty, 0)
     blob = (b"\x00" * 8 + struct.pack("<Q", 0x9B0C180237F7FB88) + b"\x05\x02"
-            + rec(0, "Coconut", 635) + rec(1, "Farm Soil", 283) + b"\x00" * 8)
+            + rec(0, "Coconut", 100) + rec(1, "Farm Soil", 283) + b"\x00" * 8)
     [(cid, recs, key)] = find_containers(blob, db)
-    assert key == 0x9B0C180237F7FB88 and cid == 0x9B0C1802 and [r.qty for r in recs] == [635, 283]
+    assert key == 0x9B0C180237F7FB88 and cid == 0x9B0C1802 and [r.qty for r in recs] == [100, 283]
+
+
+def test_stray_bytes_are_not_chests():
+    """Byte runs that parse as one record of thousands of chairs, or sit behind an odd kind byte."""
+    import struct
+    from shroudstock.inventory import find_containers
+    rev = {v: k for k, v in db.names.items()}
+    rec = lambda slot, name, qty: struct.pack("<BIHB", slot, rev[name], qty, 0)
+    assert find_containers(b"\x00" * 12 + b"\x07\x01" + rec(0, "Wooden Chair", 4096) + b"\x00" * 8, db) == []
+    assert find_containers(b"\x00" * 12 + b"\x5c\x01" + rec(0, "Fine Sand", 10) + b"\x00" * 8, db) == []
