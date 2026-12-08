@@ -24,8 +24,8 @@ export default function ItemGrid({ items, watch, onWatch }: {
     return m;
   }, [watch]);
 
-  const [all, setAll] = useState(false);
-  const pool = useMemo(() => (all ? items : items.filter((i) => i.material)), [items, all]);
+  const [onlyMats, setOnlyMats] = useState(false);
+  const pool = useMemo(() => (onlyMats ? items.filter((i) => i.material) : items), [items, onlyMats]);
   const cats = useMemo(() => [...new Set(pool.map((i) => i.category))].sort(), [pool]);
   const shown = useMemo(() => {
     const needle = q.toLowerCase();
@@ -41,7 +41,7 @@ export default function ItemGrid({ items, watch, onWatch }: {
   return (
     <section>
       <div className="grid-tools">
-        <input className="search" placeholder={`Search ${pool.length} ${all ? "items" : "crafting materials"}…`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="search" placeholder={`Search ${pool.length} ${onlyMats ? "crafting materials" : "items"}…`} value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={cat} onChange={(e) => setCat(e.target.value)}>
           <option value="">All kinds</option>
           {cats.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -51,8 +51,8 @@ export default function ItemGrid({ items, watch, onWatch }: {
           <option value="most">Most first</option>
           <option value="name">Name</option>
         </select>
-        <label className="toggle small" title="Also show weapons, armor, food, potions, arrows and building pieces">
-          <input type="checkbox" checked={all} onChange={(e) => { setAll(e.target.checked); setCat(""); }} /> Show gear and crafted items
+        <label className="toggle small" title="Hide weapons, armor, food, potions, arrows and building pieces">
+          <input type="checkbox" checked={onlyMats} onChange={(e) => { setOnlyMats(e.target.checked); setCat(""); }} /> Only crafting materials
         </label>
       </div>
       <div className="tiles">

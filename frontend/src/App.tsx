@@ -3,6 +3,7 @@ import { useStock } from "./useStock";
 import type { Row, Status, WatchDef } from "./types";
 import Settings from "./Settings";
 import ItemGrid from "./ItemGrid";
+import { FarmingTab, GatheredTab } from "./Planner";
 import WatchEditor, { loadWatchlist, saveWatchlist } from "./WatchEditor";
 
 const STATUS_TEXT: Record<Status, string> = { short: "Craft", grab: "Grab", ok: "Stocked" };
@@ -65,7 +66,7 @@ const BLANK: WatchDef = { label: "", group: "Watch list", items: [], match: [], 
 
 export default function App() {
   const { snap, online } = useStock();
-  const [tab, setTab] = useState<"watch" | "inv" | "settings">("watch");
+  const [tab, setTab] = useState<"watch" | "gathered" | "farming" | "inv" | "settings">("watch");
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [editing, setEditing] = useState(false);
   const [defs, setDefs] = useState<WatchDef[]>([]);
@@ -109,6 +110,8 @@ export default function App() {
         </div>
         <nav>
           <button className={tab === "watch" ? "on" : ""} onClick={() => setTab("watch")}>Watch list</button>
+          <button className={tab === "gathered" ? "on" : ""} onClick={() => setTab("gathered")}>Gathered</button>
+          <button className={tab === "farming" ? "on" : ""} onClick={() => setTab("farming")}>Farming</button>
           <button className={tab === "inv" ? "on" : ""} onClick={() => setTab("inv")}>Everything</button>
           <button className={tab === "settings" ? "on" : ""} onClick={() => setTab("settings")}>Settings</button>
         </nav>
@@ -123,6 +126,8 @@ export default function App() {
       )}
 
       {tab === "settings" && <Settings />}
+      {tab === "gathered" && <GatheredTab plans={snap.plans} items={snap.inventory} />}
+      {tab === "farming" && <FarmingTab plans={snap.plans} crops={snap.farming} />}
       {tab === "inv" && <ItemGrid items={snap.inventory} watch={snap.watch}
         onWatch={(it) => openEditor(-1, { ...BLANK, label: it.name, items: [it.name], group: groupFor(it.category, groupNames) })} />}
       {tab === "watch" && (
