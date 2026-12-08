@@ -113,8 +113,27 @@ def character_name(path: Path) -> str:
     return d[9:9 + n].decode("utf-8", "replace") if 0 < n < 64 else path.stem
 
 
-def read_character(path: Path, items: ItemDB, h: Holdings) -> str:
+# player_knowledge flag bits (inferred from Adam's saves, Dec 2026): seen, crafted by you, obtained.
+SEEN, CRAFTED, OBTAINED = 0x1, 0x2, 0x4
+
+
+def parse_knowledge(body: bytes) -> dict[int, int]:
+    """player_knowledge / world_knowledge: u32 version, u32 N, N item ids, then N flag words."""
+    if len(body) < 8:
+        return {}
+    n = struct.unpack_from("<I", body, 4)[0]
+    if 8 + 8 * n > len(body):
+        return {}
+    ids = struct.unpack_from(f"<{n}I", body, 8)
+    flags = struct.unpack_from(f"<{n}I", body, 8 + 4 * n)
+    return dict(zip(ids, flags))
+
+
+def read_character(path: Path, items: ItemDB, h: Holdings, knowledge: dict | None = None) -> str:
+    """Add carried items to h. If knowledge is given, fill it with item id -> knowledge flags."""
     secs = read_save(path)
+    if knowledge is not None and "player_knowledge" in secs:
+        knowledge.update(parse_knowledge(secs["player_knowledge"].body))
     name = character_name(path)
     for run in scan_runs(secs["player_character"].body, items):
         for s in run:

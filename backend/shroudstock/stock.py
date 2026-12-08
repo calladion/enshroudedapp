@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from .config import Config, Watch
-from .inventory import Holdings, add_world_dict, read_character, read_world
+from .inventory import CRAFTED, Holdings, add_world_dict, read_character, read_world
 from .items import ItemDB, category_of, is_gathered_material, is_material
 from .recipes import blockers, farming, is_farmable, is_gathered
 from .locate import resolve
@@ -49,7 +49,11 @@ def build_snapshot(cfg: Config, db: ItemDB, remote_world: dict | None = None) ->
     t0 = time.perf_counter()
     save_dir, ch_path, wo_path = resolve(cfg.save_dir, cfg.character, cfg.world)
     h = Holdings()
-    character = read_character(ch_path, db, h) if ch_path and ch_path.exists() else None
+    knowledge: dict[int, int] = {}
+    character = read_character(ch_path, db, h, knowledge) if ch_path and ch_path.exists() else None
+    # Recipes you've crafted yourself. Station outputs (bars, planks) never get the bit; they're reached
+    # through the recipe tree. No knowledge read (no character save) means check every recipe.
+    known = {db.name(i) for i, f in knowledge.items() if f & CRAFTED} if knowledge else None
     world_info = None
     if cfg.share_mode == "client":
         if remote_world:
@@ -62,7 +66,7 @@ def build_snapshot(cfg: Config, db: ItemDB, remote_world: dict | None = None) ->
     stock: dict[str, int] = {}
     for i in h.all_items():
         stock[db.name(i)] = stock.get(db.name(i), 0) + h.on_character[i] + h.in_chests[i]
-    block = blockers(stock)
+    block = blockers(stock, known)
 
     def info(p: Path | None):
         return {"file": p.name, "saved_at": p.stat().st_mtime} if p and p.exists() else None

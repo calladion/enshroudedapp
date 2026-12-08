@@ -21,7 +21,9 @@ function CropHow({ c }: { c: Crop }) {
   );
 }
 
-function TileGrid({ tiles, noun, recipes, verb }: { tiles: Tile[]; noun: string; recipes: number; verb: string }) {
+function TileGrid({ tiles, noun, recipes, knownOnly, verb }: {
+  tiles: Tile[]; noun: string; recipes: number; knownOnly: boolean; verb: string;
+}) {
   const [q, setQ] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
   const [selName, setSelName] = useState<string | null>(null);
@@ -45,7 +47,10 @@ function TileGrid({ tiles, noun, recipes, verb }: { tiles: Tile[]; noun: string;
       </div>
       <div className="todo">
         <h2>{low ? `To ${verb.toLowerCase()} (${low})` : `Nothing to ${verb.toLowerCase()}`}</h2>
-        {low === 0 && <div className="muted small">You can make one batch of every recipe that uses these.</div>}
+        <div className="muted small">
+          Checked against {recipes} {knownOnly ? "recipes you've crafted before" : "recipes (no character save found, so all of them)"}:
+          {low ? " these are short for at least one batch." : " you can make one batch of each."}
+        </div>
         <div className="todo-list">
           {lowList.map((t) => (
             <div key={t.name} className={`todo-item ${sel?.name === t.name ? "sel" : ""}`} onClick={() => setSelName(t.name)}
@@ -119,7 +124,7 @@ export function GatheredTab({ blockers, items }: { blockers: Blockers; items: In
     }
     return [...m.values()];
   }, [blockers, items]);
-  return <TileGrid tiles={tiles} noun="gathered materials" recipes={blockers.recipes} verb="Gather" />;
+  return <TileGrid tiles={tiles} noun="gathered materials" recipes={blockers.recipes} knownOnly={blockers.known_only} verb="Gather" />;
 }
 
 export function FarmingTab({ blockers, crops, items }: { blockers: Blockers; crops: Crop[]; items: InvRow[] }) {
@@ -128,5 +133,5 @@ export function FarmingTab({ blockers, crops, items }: { blockers: Blockers; cro
     category: items.find((i) => i.name === c.name)?.category ?? (c.animal ? "animal" : "seed"),
     where: items.filter((i) => i.name === c.name).flatMap((i) => i.where),
   })), [crops, items]);
-  return <TileGrid tiles={tiles} noun="crops and animal produce" recipes={blockers.recipes} verb="Farm" />;
+  return <TileGrid tiles={tiles} noun="crops and animal produce" recipes={blockers.recipes} knownOnly={blockers.known_only} verb="Farm" />;
 }
