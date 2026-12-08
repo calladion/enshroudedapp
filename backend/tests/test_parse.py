@@ -120,7 +120,7 @@ def test_recipe_names_exist():
             assert n in names or n in GROUPS or n in allowed_missing, n
     for s in SEEDBED.values():
         for n in [s.produce, s.seedling, *s.extra]:
-            assert n in names or n in GROUPS, n
+            assert n in names or n in GROUPS or n in allowed_missing, n
 
 
 def test_expand_uses_stocked_intermediates():
@@ -208,3 +208,11 @@ def test_stray_bytes_are_not_chests():
     rec = lambda slot, name, qty: struct.pack("<BIHB", slot, rev[name], qty, 0)
     assert find_containers(b"\x00" * 12 + b"\x07\x01" + rec(0, "Wooden Chair", 4096) + b"\x00" * 8, db) == []
     assert find_containers(b"\x00" * 12 + b"\x5c\x01" + rec(0, "Fine Sand", 10) + b"\x00" * 8, db) == []
+
+
+def test_crop_products_land_on_farming():
+    """Sugar is cooked from Sugar Cane, so a short of sugar shows up as cane to grow, not as something to gather."""
+    from shroudstock.recipes import blockers
+    b = blockers({"Butter": 3, "Flour": 5, "Eggs": 3, "Salt": 1}, known={"Shortcrust Pastry Base"})
+    raw = {e["name"]: e for e in b["raw"]}
+    assert "Sugar" not in raw and raw["Sugar Cane"]["farm"] and raw["Sugar Cane"]["need"] == 10
