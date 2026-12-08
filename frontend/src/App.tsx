@@ -126,8 +126,8 @@ export default function App() {
       )}
 
       {tab === "settings" && <Settings />}
-      {tab === "gathered" && <GatheredTab plans={snap.plans} items={snap.inventory} />}
-      {tab === "farming" && <FarmingTab plans={snap.plans} crops={snap.farming} />}
+      {tab === "gathered" && <GatheredTab blockers={snap.blockers} items={snap.inventory} />}
+      {tab === "farming" && <FarmingTab blockers={snap.blockers} crops={snap.farming} items={snap.inventory} />}
       {tab === "inv" && <ItemGrid items={snap.inventory} watch={snap.watch}
         onWatch={(it) => openEditor(-1, { ...BLANK, label: it.name, items: [it.name], group: groupFor(it.category, groupNames) })} />}
       {tab === "watch" && (

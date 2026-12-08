@@ -234,86 +234,78 @@ def group_members(group: str, names: list[str]) -> list[str]:
 
 
 def is_farmable(name: str) -> bool:
-    return name in SEEDBED or name in ANIMAL_PRODUCTS
+    return name in SEEDBED or name in ANIMAL_PRODUCTS or name == "Milk (any)"
 
 
-def pick_craft(row: dict) -> str | None:
-    """Which item to plan for a watch row: the craftable item you hold most of, else the first listed one."""
-    for p in row["items"]:              # sorted most-held first
-        if p["name"] in RECIPES:
-            return p["name"]
-    for name in row.get("item_names", []):
-        if name in RECIPES:
-            return name
-    return None
+def have_of(item: str, stock: dict[str, int]) -> int:
+    if item in GROUPS:
+        return sum(stock.get(m, 0) for m in group_members(item, list(stock)))
+    return stock.get(item, 0)
 
 
-def plan(rows: list[dict], stock: dict[str, int], mode: str) -> dict:
-    """Work out the raw materials needed to craft the watch list.
-
-    mode "short": craft only what each row is short of right now.
-    mode "full":  be able to craft every row's full minimum again from nothing.
-    Intermediates already in stock (bars, twigs, spice...) are used before asking for raw materials.
-    """
-    pool = dict(stock)                  # intermediates get used up as the plan consumes them
+def expand(item: str, qty: int, stock: dict[str, int]) -> dict[str, int]:
+    """Raw materials needed to make qty of item, using stocked intermediates (bars, twigs...) first."""
+    pool = dict(stock)
     need: dict[str, int] = {}
-    why: dict[str, set[str]] = {}
-    crafts: list[dict] = []
-    names = list(stock)
 
-    def want(item: str, qty: int, label: str, depth: int) -> None:
-        if qty <= 0:
+    def want(it: str, q: int, depth: int) -> None:
+        r = RECIPES.get(it)
+        if depth > 0 and r is not None:
+            use = min(pool.get(it, 0), q)
+            pool[it] = pool.get(it, 0) - use
+            q -= use
+        if q <= 0:
             return
-        r = RECIPES.get(item)
-        if depth > 0 and r is not None:  # use stocked intermediates, never the top-level item itself
-            use = min(pool.get(item, 0), qty)
-            pool[item] = pool.get(item, 0) - use
-            qty -= use
-            if qty <= 0:
-                return
         if r is None or depth > 8:
-            need[item] = need.get(item, 0) + qty
-            why.setdefault(item, set()).add(label)
+            need[it] = need.get(it, 0) + q
             return
-        batches = math.ceil(qty / r.count)
+        batches = math.ceil(q / r.count)
         if depth > 0:                   # leftovers of a batch serve the next request for the same thing
-            pool[item] = pool.get(item, 0) + batches * r.count - qty
-        for ing, q in r.ingredients.items():
-            want(ing, q * batches, label, depth + 1)
+            pool[it] = pool.get(it, 0) + batches * r.count - q
+        for ing, n in r.ingredients.items():
+            want(ing, n * batches, depth + 1)
 
-    # Rows that overlap (e.g. "any arrow" and "Steel Arrow") plan the same item: count it once, at the larger amount.
-    targets: dict[str, tuple[int, list[str]]] = {}
-    for row in rows:
-        target = row["need"] if mode == "short" else row["min"]
-        craft = pick_craft(row)
-        if not craft or target <= 0:
+    want(item, qty, 0)
+    return need
+
+
+def blockers(stock: dict[str, int], known: set[str] | None = None) -> dict:
+    """For every recipe (or only known ones), can one batch be made from what's in stock?
+
+    Returns recipes that can't be made, with the raw materials that are short, and per raw material
+    which recipes it blocks and how many one batch of the hungriest of them needs.
+    """
+    blocked: list[dict] = []
+    raw: dict[str, dict] = {}
+    for name, r in RECIPES.items():
+        if known is not None and name not in known:
             continue
-        qty, labels = targets.get(craft, (0, []))
-        targets[craft] = (max(qty, target), labels + [row["label"]])
-    for craft, (qty, labels) in targets.items():
-        crafts.append({"label": ", ".join(labels), "craft": craft, "qty": qty})
-        want(craft, qty, craft, 0)
+        need = expand(name, r.count, stock)
+        short = {k: v - have_of(k, stock) for k, v in need.items() if v > have_of(k, stock)}
+        if not short:
+            continue
+        blocked.append({"name": name, "station": r.station, "short": short})
+        for k, v in need.items():
+            if k in short:
+                e = raw.setdefault(k, {"name": k, "have": have_of(k, stock), "need": 0, "blocks": [],
+                                       "farm": is_farmable(k)})
+                e["need"] = max(e["need"], v)
+                e["blocks"].append(name)
+    return {"recipes": len(RECIPES) if known is None else len(known & set(RECIPES)),
+            "blocked": sorted(blocked, key=lambda b: b["name"]),
+            "raw": sorted(raw.values(), key=lambda e: (-len(e["blocks"]), e["name"]))}
 
-    raw = []
-    for item, qty in need.items():
-        have = sum(stock.get(m, 0) for m in group_members(item, names)) if item in GROUPS else stock.get(item, 0)
-        raw.append({"name": item, "need": qty, "have": have, "short": max(0, qty - have),
-                    "for": sorted(why[item]), "farm": is_farmable(item)})
-    raw.sort(key=lambda r: (-(r["short"] > 0), -r["short"], r["name"]))
-    return {"crafts": crafts, "raw": raw}
 
-
-def farming(stock: dict[str, int], plans: dict[str, dict]) -> list[dict]:
-    """One row per farmable crop or animal product: stock, seedlings, and what each plan needs."""
+def farming(stock: dict[str, int], block: dict) -> list[dict]:
+    """One row per farmable crop or animal product: stock, seedlings, and the recipes it's holding up."""
     names = list(stock)
-    needs = {m: {r["name"]: r for r in p["raw"]} for m, p in plans.items()}
+    raw = {e["name"]: e for e in block["raw"]}
     rows = []
     for produce in list(SEEDBED) + sorted(ANIMAL_PRODUCTS):
         sb = SEEDBED.get(produce)
+        e = raw.get(produce, {})
         row = {"name": produce, "have": stock.get(produce, 0), "animal": sb is None,
-               "source": ANIMAL_PRODUCTS.get(produce, ""),
-               "need": {m: needs[m].get(produce, {}).get("need", 0) for m in plans},
-               "for": sorted({f for m in plans for f in needs[m].get(produce, {}).get("for", [])})}
+               "source": ANIMAL_PRODUCTS.get(produce, ""), "need": e.get("need", 0), "blocks": e.get("blocks", [])}
         if sb:
             row["seedling"] = sb.seedling
             row["seedlings"] = stock.get(sb.seedling, 0)

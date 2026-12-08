@@ -42,15 +42,11 @@ Row colours: **red / Craft N** = not enough anywhere, **amber / Grab N** = enoug
 
 ## Gathered and Farming tabs
 
-ShroudStock works back from your watch list through the game's recipes (ammo, potions, bandages,
-kitchen food and the smelting/grinding/lab steps under them) to the raw things you need, using up bars,
-twigs, spice and other intermediates you already have first.
-
-- **Gathered**: raw materials to collect (ore, coal, feathers, logs...), and every gathered material in stock.
-- **Farming**: crops and animal produce to farm, how many seedlings you have, and what the Seedbed needs to make more.
-
-**Full restock** plans enough to craft every watch-list minimum again from scratch; **Only what's short**
-plans just the current shortfall. Recipe data lives in `backend/shroudstock/recipes.py`.
+Every gathered material (ore, coal, feathers, logs...) and every farmable crop or animal product, as icons.
+An icon turns red when some recipe can't be made with what you have: ShroudStock works each recipe back
+to raw materials (using bars, twigs, spice and other intermediates you already have first), and anything
+short for one batch is flagged. Click an icon to see which recipes it's holding up; on Farming you also see
+your seedlings, or what the Seedbed needs to make more. Recipe data lives in `backend/shroudstock/recipes.py`.
 
 ## Playing with a partner (same home network)
 

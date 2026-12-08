@@ -1,157 +1,114 @@
 import { useMemo, useState } from "react";
 import { iconFor } from "./icons";
-import type { Crop, InvRow, Plan, PlanMode, RawNeed } from "./types";
+import type { Blockers, Crop, InvRow, Where } from "./types";
 
-export function usePlanMode(): [PlanMode, (m: PlanMode) => void] {
-  const [mode, setMode] = useState<PlanMode>(() => (localStorage.getItem("planMode") as PlanMode) || "full");
-  return [mode, (m) => { localStorage.setItem("planMode", m); setMode(m); }];
+// A tile on the Gathered or Farming grid. Red when some recipe can't be made for lack of it.
+interface Tile {
+  name: string; have: number; category: string; need: number; blocks: string[];
+  where: Where[]; crop?: Crop;
 }
 
-function ModeSwitch({ mode, setMode }: { mode: PlanMode; setMode: (m: PlanMode) => void }) {
+function CropHow({ c }: { c: Crop }) {
+  if (c.animal) return <span>{c.source}</span>;
+  if ((c.seedlings ?? 0) > 0) return <span>{c.seedlings} {c.seedling}s ready to plant</span>;
   return (
-    <span className="seg" title="Full: enough to craft every watch-list minimum again from scratch. Short: only what the watch list is missing right now.">
-      <button className={mode === "full" ? "on" : ""} onClick={() => setMode("full")}>Full restock</button>
-      <button className={mode === "short" ? "on" : ""} onClick={() => setMode("short")}>Only what's short</button>
+    <span>
+      No seedlings. Seedbed makes {c.yields} {c.seedling}s from{" "}
+      {c.seedbed!.map((s, i) => (
+        <span key={s.name} className={s.have >= s.qty ? "have" : "missing"}>{i > 0 && " + "}{s.qty} {s.name}</span>
+      ))} + water
     </span>
   );
 }
 
-function PlanLine({ plan }: { plan: Plan }) {
-  if (plan.crafts.length === 0)
-    return <div className="muted small plan-line">Nothing on your watch list needs crafting in this mode.</div>;
-  return (
-    <div className="muted small plan-line">
-      Planning for: {plan.crafts.map((c) => `${c.qty} ${c.craft}`).join(" · ")}
-    </div>
-  );
-}
-
-function NeedCard({ r, extra }: { r: RawNeed; extra?: React.ReactNode }) {
-  const pct = r.need ? Math.min(100, (r.have / r.need) * 100) : 100;
-  const status = r.short > 0 ? "short" : "ok";
-  return (
-    <div className={`row ${status}`}>
-      <div className="row-main">
-        <span className="label">{r.name}</span>
-        <span className="qty"><b>{r.have}</b> / {r.need}</span>
-        <span className={`badge ${status}`}>{r.short > 0 ? `${r.farm ? "Farm" : "Gather"} ${r.short}` : "Stocked"}</span>
-      </div>
-      <div className="bar"><div className="fill chests" style={{ width: `${pct}%` }} /></div>
-      <div className="sub">for {r.for.join(", ")}</div>
-      {extra}
-    </div>
-  );
-}
-
-export function GatheredTab({ plans, items }: { plans: Record<PlanMode, Plan>; items: InvRow[] }) {
-  const [mode, setMode] = usePlanMode();
+function TileGrid({ tiles, noun, recipes }: { tiles: Tile[]; noun: string; recipes: number }) {
   const [q, setQ] = useState("");
-  const plan = plans[mode];
-  const needs = plan.raw.filter((r) => !r.farm);
-  const shortBy = useMemo(() => new Map(needs.filter((r) => r.short > 0).map((r) => [r.name, r.short])), [needs]);
-  const gathered = useMemo(() => {
+  const [onlyLow, setOnlyLow] = useState(false);
+  const [selName, setSelName] = useState<string | null>(null);
+  const sel = tiles.find((t) => t.name === selName) ?? null;
+  const shown = useMemo(() => {
     const needle = q.toLowerCase();
-    return items.filter((i) => i.gathered && i.name.toLowerCase().includes(needle))
-      .sort((a, b) => Number(shortBy.has(b.name)) - Number(shortBy.has(a.name)) || a.name.localeCompare(b.name));
-  }, [items, q, shortBy]);
-  const low = needs.filter((r) => r.short > 0).length;
+    return tiles.filter((t) => t.name.toLowerCase().includes(needle) && (!onlyLow || t.blocks.length))
+      .sort((a, b) => Number(b.blocks.length > 0) - Number(a.blocks.length > 0) || a.name.localeCompare(b.name));
+  }, [tiles, q, onlyLow]);
+  const low = tiles.filter((t) => t.blocks.length).length;
 
   return (
     <section>
-      <div className="toolbar">
-        <ModeSwitch mode={mode} setMode={setMode} />
-        <span style={{ flex: 1 }} />
-        <span className={`badge ${low ? "short" : "ok"}`}>{low ? `${low} to gather` : "All gathered"}</span>
-      </div>
-      <PlanLine plan={plan} />
-      <h2>Needed for your watch list</h2>
-      {needs.length === 0 && <div className="muted pad">No gathered materials needed.</div>}
-      <div className="cards">{needs.map((r) => <NeedCard key={r.name} r={r} />)}</div>
-
-      <h2>Gathered materials in stock</h2>
       <div className="grid-tools">
-        <input className="search" placeholder={`Search ${gathered.length} gathered materials…`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="search" placeholder={`Search ${tiles.length} ${noun}…`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="toggle"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Only low</label>
+        <span className={`badge ${low ? "short" : "ok"}`} title={`Checked against ${recipes} recipes`}>
+          {low ? `${low} low` : "Nothing low"}</span>
       </div>
       <div className="tiles">
-        {gathered.map((i) => {
-          const [glyph, bg] = iconFor(i.category);
-          const short = shortBy.get(i.name);
+        {shown.map((t) => {
+          const [glyph, bg] = iconFor(t.category);
+          const low = t.blocks.length > 0;
           return (
-            <div key={i.id} className={`tile ${short ? "short" : ""}`}
-              title={`${i.name}\n${i.carried} carried · ${i.chests} in chests${short ? `\nNeed ${short} more` : ""}`}>
+            <div key={t.name} className={`tile ${low ? "short" : ""} ${sel?.name === t.name ? "sel" : ""}`}
+              onClick={() => setSelName(t.name)}
+              title={`${t.name}\n${t.have} in stock${low ? `\nNeed ${t.need} to make ${t.blocks.join(", ")}` : ""}`}>
               <div className="tile-icon" style={{ background: bg }}>
                 <span>{glyph}</span>
-                <b className="tile-qty">{i.carried + i.chests}</b>
-                {short && <i className="dot short" />}
+                <b className="tile-qty">{t.have}</b>
+                {low && <i className="dot short" />}
               </div>
-              <div className="tile-name">{i.name}</div>
+              <div className="tile-name">{t.name}</div>
             </div>
           );
         })}
       </div>
+      {sel && (
+        <div className="drawer">
+          <div className="drawer-head">
+            <span className="drawer-icon" style={{ background: iconFor(sel.category)[1] }}>{iconFor(sel.category)[0]}</span>
+            <div style={{ flex: 1 }}>
+              <div className="title">{sel.name}</div>
+              <div className="muted small">
+                {sel.have} in stock{sel.blocks.length > 0 && <span className="missing"> · need {sel.need} for one batch</span>}
+              </div>
+            </div>
+            <button onClick={() => setSelName(null)}>×</button>
+          </div>
+          {sel.blocks.length > 0
+            ? <div className="small" style={{ marginTop: 6 }}>Can't make yet: {sel.blocks.join(", ")}</div>
+            : <div className="small muted" style={{ marginTop: 6 }}>Enough for every recipe that uses it.</div>}
+          {sel.crop && <div className="small muted" style={{ marginTop: 4 }}><CropHow c={sel.crop} /></div>}
+          {sel.where.length > 0 && (
+            <div className="where-list">
+              {sel.where.map((w) => <div key={w.place}><span>{w.place}</span><b>{w.qty}</b></div>)}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
 
-function CropCard({ c, mode }: { c: Crop; mode: PlanMode }) {
-  const need = c.need[mode];
-  const short = Math.max(0, need - c.have);
-  const status = short > 0 ? "short" : "ok";
-  let how: React.ReactNode;
-  if (c.animal) how = <span>{c.source}</span>;
-  else if ((c.seedlings ?? 0) > 0) how = <span>{c.seedlings} {c.seedling}s ready to plant</span>;
-  else how = (
-    <span>
-      No seedlings. Seedbed makes {c.yields} from{" "}
-      {c.seedbed!.map((s, i) => (
-        <span key={s.name} className={s.have >= s.qty ? "have" : "missing"}>
-          {i > 0 && " + "}{s.qty} {s.name}
-        </span>
-      ))} + water
-    </span>
-  );
-  return (
-    <div className={`row ${need ? status : ""}`}>
-      <div className="row-main">
-        <span className="label">{c.name}</span>
-        <span className="qty"><b>{c.have}</b>{need ? ` / ${need}` : ""}</span>
-        {need > 0 && <span className={`badge ${status}`}>{short ? `Farm ${short}` : "Stocked"}</span>}
-      </div>
-      {need > 0 && <div className="bar"><div className="fill chests" style={{ width: `${Math.min(100, (c.have / need) * 100)}%` }} /></div>}
-      <div className="sub">{how}</div>
-      {c.for.length > 0 && <div className="sub">for {c.for.join(", ")}</div>}
-    </div>
-  );
+export function GatheredTab({ blockers, items }: { blockers: Blockers; items: InvRow[] }) {
+  const tiles = useMemo(() => {
+    const m = new Map<string, Tile>();
+    for (const i of items) if (i.gathered) {
+      const t = m.get(i.name) ?? { name: i.name, have: 0, category: i.category, need: 0, blocks: [], where: [] };
+      t.have += i.carried + i.chests;
+      t.where = [...t.where, ...i.where];
+      m.set(i.name, t);
+    }
+    for (const r of blockers.raw) if (!r.farm) {
+      const t = m.get(r.name) ?? { name: r.name, have: r.have, category: "material", need: 0, blocks: [], where: [] };
+      m.set(r.name, { ...t, have: r.have, need: r.need, blocks: r.blocks });
+    }
+    return [...m.values()];
+  }, [blockers, items]);
+  return <TileGrid tiles={tiles} noun="gathered materials" recipes={blockers.recipes} />;
 }
 
-export function FarmingTab({ plans, crops }: { plans: Record<PlanMode, Plan>; crops: Crop[] }) {
-  const [mode, setMode] = usePlanMode();
-  const [all, setAll] = useState(false);
-  const needed = crops.filter((c) => c.need[mode] > 0)
-    .sort((a, b) => (b.need[mode] - b.have) - (a.need[mode] - a.have));
-  const rest = crops.filter((c) => c.need[mode] === 0 && (all || c.have > 0 || (c.seedlings ?? 0) > 0));
-  const low = needed.filter((c) => c.have < c.need[mode]).length;
-  const otherFarm = plans[mode].raw.filter((r) => r.farm && !crops.some((c) => c.name === r.name));
-
-  return (
-    <section>
-      <div className="toolbar">
-        <ModeSwitch mode={mode} setMode={setMode} />
-        <span style={{ flex: 1 }} />
-        <label className="toggle"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show every crop</label>
-        <span className={`badge ${low ? "short" : "ok"}`}>{low ? `${low} to farm` : "All farmed"}</span>
-      </div>
-      <PlanLine plan={plans[mode]} />
-      <h2>Needed for your watch list</h2>
-      {needed.length === 0 && <div className="muted pad">No crops needed. Add foods or potions to your watch list to plan farming.</div>}
-      <div className="cards">
-        {needed.map((c) => <CropCard key={c.name} c={c} mode={mode} />)}
-        {otherFarm.map((r) => <NeedCard key={r.name} r={r} />)}
-      </div>
-      {rest.length > 0 && <>
-        <h2>{all ? "Other crops" : "Other crops you have"}</h2>
-        <div className="cards">{rest.map((c) => <CropCard key={c.name} c={c} mode={mode} />)}</div>
-      </>}
-    </section>
-  );
+export function FarmingTab({ blockers, crops, items }: { blockers: Blockers; crops: Crop[]; items: InvRow[] }) {
+  const tiles = useMemo(() => crops.map((c): Tile => ({
+    name: c.name, have: c.have, need: c.need, blocks: c.blocks, crop: c,
+    category: items.find((i) => i.name === c.name)?.category ?? (c.animal ? "animal" : "seed"),
+    where: items.filter((i) => i.name === c.name).flatMap((i) => i.where),
+  })), [crops, items]);
+  return <TileGrid tiles={tiles} noun="crops and animal produce" recipes={blockers.recipes} />;
 }

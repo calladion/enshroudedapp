@@ -96,11 +96,5 @@ code { font-family: Consolas, monospace; font-size: 12px; }
 footer { text-align:center; margin-top:16px; }
 
 /* Gathered / Farming */
-.seg { display:inline-flex; }
-.seg button { border-radius:0; }
-.seg button:first-child { border-radius:6px 0 0 6px; }
-.seg button:last-child { border-radius:0 6px 6px 0; border-left:0; }
-.plan-line { margin:6px 2px 0; }
-.row:not(.short):not(.ok):not(.grab) { border-left-color: var(--line); }
 .have { color: var(--ok); }
 .missing { color: var(--short); }

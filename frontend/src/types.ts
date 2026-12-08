@@ -14,14 +14,16 @@ export interface Snapshot {
   files: { character: { file: string; saved_at: number } | null; world: { file: string; saved_at: number } | null };
   chests: number; summary: Record<Status, number>; watch: Row[]; inventory: InvRow[];
   parse_ms: number; built_at: number;
-  plans: Record<PlanMode, Plan>; farming: Crop[];
+  blockers: Blockers; farming: Crop[];
   share_mode: "solo" | "host" | "client";
   remote?: { ok: boolean; error: string | null; host: string };
 }
-export type PlanMode = "full" | "short";
-export interface RawNeed { name: string; need: number; have: number; short: number; for: string[]; farm: boolean }
-export interface Plan { crafts: { label: string; craft: string; qty: number }[]; raw: RawNeed[] }
+export interface Blockers {
+  recipes: number;
+  blocked: { name: string; station: string; short: Record<string, number> }[];
+  raw: { name: string; have: number; need: number; blocks: string[]; farm: boolean }[];
+}
 export interface Crop {
-  name: string; have: number; animal: boolean; source: string; need: Record<PlanMode, number>; for: string[];
+  name: string; have: number; animal: boolean; source: string; need: number; blocks: string[];
   seedling?: string; seedlings?: number; yields?: number; seedbed?: { name: string; qty: number; have: number }[];
 }
