@@ -144,6 +144,15 @@ def test_blockers_and_farming():
     assert row["seedlings"] == 3 and row["need"] == 5
     assert {s["name"]: s["have"] for s in row["seedbed"]} == {"Forest Beet": 2, "Farm Soil": 10}
     assert blockers({**stock, "Forest Beet": 9}, known={"Chicken Soup"})["blocked"] == []
+    # an ingredient you've never discovered isn't flagged
+    nb = blockers(stock, known={"Chicken Soup"}, discovered={"Salt", "Raw Bird Meat", "Bell Pepper"})
+    assert nb["blocked"] == [] and nb["raw"] == []
+
+
+def test_seedbed_is_a_recipe():
+    from shroudstock.recipes import blockers
+    b = blockers({"Aloe": 3, "Nitrate": 2}, known={"Aloe Seedling"})
+    assert [e["name"] for e in b["raw"]] == ["Sand (any)"]
 
 
 def test_gathered_classification():

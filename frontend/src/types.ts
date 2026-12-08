@@ -14,7 +14,7 @@ export interface Snapshot {
   files: { character: { file: string; saved_at: number } | null; world: { file: string; saved_at: number } | null };
   chests: number; summary: Record<Status, number>; watch: Row[]; inventory: InvRow[];
   parse_ms: number; built_at: number;
-  blockers: Blockers; farming: Crop[];
+  blockers: Blockers; farming: Crop[]; gathered_out: { name: string; category: string }[];
   share_mode: "solo" | "host" | "client";
   remote?: { ok: boolean; error: string | null; host: string };
 }
@@ -24,6 +24,6 @@ export interface Blockers {
   raw: { name: string; have: number; need: number; blocks: string[]; farm: boolean }[];
 }
 export interface Crop {
-  name: string; have: number; animal: boolean; source: string; need: number; blocks: string[];
+  name: string; have: number; animal: boolean; source: string; need: number; blocks: string[]; had: boolean;
   seedling?: string; seedlings?: number; yields?: number; seedbed?: { name: string; qty: number; have: number }[];
 }

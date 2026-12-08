@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from .config import Config, Watch
-from .inventory import CRAFTED, Holdings, add_world_dict, read_character, read_world
+from .inventory import CRAFTED, OBTAINED, Holdings, add_world_dict, read_character, read_world
 from .items import ItemDB, category_of, is_gathered_material, is_material
 from .recipes import blockers, farming, is_farmable, is_gathered
 from .locate import resolve
@@ -66,7 +66,12 @@ def build_snapshot(cfg: Config, db: ItemDB, remote_world: dict | None = None) ->
     stock: dict[str, int] = {}
     for i in h.all_items():
         stock[db.name(i)] = stock.get(db.name(i), 0) + h.on_character[i] + h.in_chests[i]
-    block = blockers(stock, known)
+    discovered = {db.name(i) for i, f in knowledge.items() if f} if knowledge else None
+    block = blockers(stock, known, discovered)
+    # Gathered things you've had before but have none of now (they never show up in chests at zero).
+    gone = {db.name(i): i for i, f in knowledge.items()
+            if f & OBTAINED and not stock.get(db.name(i)) and is_gathered_material(db, i) and is_gathered(db.name(i))}
+    ever = {db.name(i) for i, f in knowledge.items() if f & OBTAINED}
 
     def info(p: Path | None):
         return {"file": p.name, "saved_at": p.stat().st_mtime} if p and p.exists() else None
@@ -86,7 +91,8 @@ def build_snapshot(cfg: Config, db: ItemDB, remote_world: dict | None = None) ->
               "where": [{"place": k, "qty": v} for k, v in sorted(h.locations[i].items())]}
              for i in h.all_items()), key=lambda r: r["name"].lower()),
         "blockers": block,
-        "farming": farming(stock, block),
+        "farming": [dict(c, had=c["name"] in ever) for c in farming(stock, block)],
+        "gathered_out": [{"name": n, "category": category_of(db, i)} for n, i in sorted(gone.items())],
         "parse_ms": round((time.perf_counter() - t0) * 1000, 1),
         "built_at": time.time(),
     }
