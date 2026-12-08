@@ -16,6 +16,7 @@ from . import __version__
 from .config import Watch, update_section, update_share, write_watchlist
 from .items import category_of
 from .locate import list_saves
+from .timers import Timers
 from .tracker import Tracker
 
 
@@ -33,8 +34,9 @@ def lan_ip() -> str:
 WEB_DIR = Path(__file__).parent / "web"
 
 
-def create_app(tracker: Tracker) -> FastAPI:
+def create_app(tracker: Tracker, timers: Timers | None = None) -> FastAPI:
     app = FastAPI(title="ShroudStock", version=__version__)
+    timers = timers or Timers()
 
     @app.middleware("http")
     async def local_only(request: Request, call_next):
@@ -147,6 +149,46 @@ def create_app(tracker: Tracker) -> FastAPI:
             update_section(tracker.cfg.path, "saves", saves)
         tracker.refresh()
         return get_settings()
+
+    def _minutes(v) -> float | None:
+        if v in (None, ""):
+            return None
+        try:
+            m = float(v)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "minutes must be a number")
+        if not 0 < m <= 24 * 60:
+            raise HTTPException(400, "minutes must be between 0 and 1440")
+        return m
+
+    @app.get("/api/timers")
+    def get_timers():
+        return timers.state()
+
+    @app.post("/api/timers")
+    def add_timer(body: dict = Body(default={})):
+        timers.add(str(body.get("label") or "").strip(), _minutes(body.get("minutes")))
+        return timers.state()
+
+    @app.put("/api/timers/default")
+    def set_default_minutes(body: dict = Body(...)):
+        m = _minutes(body.get("minutes"))
+        if m is None:
+            raise HTTPException(400, "minutes is required")
+        timers.set_default(m)
+        return timers.state()
+
+    @app.put("/api/timers/{tid}")
+    def update_timer(tid: str, body: dict = Body(...)):
+        if not timers.update(tid, body.get("label"), _minutes(body.get("minutes")), bool(body.get("restart"))):
+            raise HTTPException(404, "no such timer")
+        return timers.state()
+
+    @app.delete("/api/timers/{tid}")
+    def delete_timer(tid: str):
+        if not timers.remove(tid):
+            raise HTTPException(404, "no such timer")
+        return timers.state()
 
     if WEB_DIR.is_dir():
         app.mount("/assets", StaticFiles(directory=WEB_DIR / "assets"), name="assets")

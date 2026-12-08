@@ -4,6 +4,7 @@ import type { Row, Status, WatchDef } from "./types";
 import Settings from "./Settings";
 import ItemGrid from "./ItemGrid";
 import { FarmingTab, GatheredTab } from "./Planner";
+import ChestsTab, { useTimers } from "./Chests";
 import WatchEditor, { loadWatchlist, saveWatchlist } from "./WatchEditor";
 
 const STATUS_TEXT: Record<Status, string> = { short: "Craft", grab: "Grab", ok: "Stocked" };
@@ -66,13 +67,14 @@ const BLANK: WatchDef = { label: "", group: "Watch list", items: [], match: [], 
 
 export default function App() {
   const { snap, online } = useStock();
-  const [tab, setTab] = useState<"watch" | "gathered" | "farming" | "inv" | "settings">("watch");
+  const [tab, setTab] = useState<"watch" | "gathered" | "farming" | "chests" | "inv" | "settings">("watch");
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [editing, setEditing] = useState(false);
   const [defs, setDefs] = useState<WatchDef[]>([]);
   const [editIdx, setEditIdx] = useState<number | null>(null);   // -1 = new row
   const [draft, setDraft] = useState<WatchDef>(BLANK);
   useTick(5000);
+  const timers = useTimers();
 
   useEffect(() => { if (snap) loadWatchlist().then(setDefs); }, [snap?.version]);
 
@@ -112,6 +114,8 @@ export default function App() {
           <button className={tab === "watch" ? "on" : ""} onClick={() => setTab("watch")}>Watch list</button>
           <button className={tab === "gathered" ? "on" : ""} onClick={() => setTab("gathered")}>Gathered</button>
           <button className={tab === "farming" ? "on" : ""} onClick={() => setTab("farming")}>Farming</button>
+          <button className={tab === "chests" ? "on" : ""} onClick={() => setTab("chests")}>
+            Chests{timers.ready > 0 && <span className="pill" title="ready to loot again">{timers.ready}</span>}</button>
           <button className={tab === "inv" ? "on" : ""} onClick={() => setTab("inv")}>Everything</button>
           <button className={tab === "settings" ? "on" : ""} onClick={() => setTab("settings")}>Settings</button>
         </nav>
@@ -128,6 +132,7 @@ export default function App() {
       {tab === "settings" && <Settings />}
       {tab === "gathered" && <GatheredTab blockers={snap.blockers} items={snap.inventory} />}
       {tab === "farming" && <FarmingTab blockers={snap.blockers} crops={snap.farming} items={snap.inventory} />}
+      {tab === "chests" && <ChestsTab data={timers} />}
       {tab === "inv" && <ItemGrid items={snap.inventory} watch={snap.watch}
         onWatch={(it) => openEditor(-1, { ...BLANK, label: it.name, items: [it.name], group: groupFor(it.category, groupNames) })} />}
       {tab === "watch" && (

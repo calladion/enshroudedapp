@@ -24,6 +24,7 @@ def _backend_up(port: int) -> bool:
 def _start_backend(config_path: Path | None) -> int:
     import uvicorn
     from .server import create_app
+    from .timers import Timers, start_hotkey
     from .tracker import Tracker
 
     tracker = Tracker(config_path)
@@ -31,10 +32,13 @@ def _start_backend(config_path: Path | None) -> int:
     if _backend_up(port):          # already running (second window): just attach
         return port
     tracker.start()
+    timers = Timers()
+    import logging
+    start_hotkey(timers, logging.getLogger("shroudstock"))
     # Listen on all interfaces so host mode can be switched on without a restart;
     # the server only answers other PCs on /api/share/*, and only in host mode with the key.
     host = "0.0.0.0"
-    server = uvicorn.Server(uvicorn.Config(create_app(tracker), host=host, port=port,
+    server = uvicorn.Server(uvicorn.Config(create_app(tracker, timers), host=host, port=port,
                                             log_level="warning", log_config=None))
     threading.Thread(target=server.run, name="backend", daemon=True).start()
     for _ in range(100):
