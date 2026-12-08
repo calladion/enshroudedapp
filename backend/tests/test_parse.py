@@ -66,7 +66,7 @@ def test_world_finds_chests_with_any_kind_byte():
     rec = lambda slot, name, qty: struct.pack("<BIHB", slot, rev[name], qty, 0)
     blob = (b"\x00" * 8 + struct.pack("<I", 0xDEADBEEF) + b"\x07\x02"
             + rec(0, "Steel Arrow", 300) + rec(3, "Chicken Soup", 5) + b"\x00" * 8)
-    [(cid, recs)] = find_containers(blob, db)
+    [(cid, recs, _)] = find_containers(blob, db)
     assert cid == 0xDEADBEEF and [(r.slot, r.qty) for r in recs] == [(0, 300), (3, 5)]
 
 
@@ -185,3 +185,16 @@ def test_character_knowledge():
     read_character(SAVES / "character1.ksd", db, Holdings(), k)
     crafted = {db.name(i) for i, f in k.items() if f & CRAFTED}
     assert "Steel Arrow" in crafted and "Iron Ore" not in crafted
+
+
+def test_labelled_chest_and_big_stacks():
+    import struct
+    from shroudstock.inventory import find_containers, read_labels
+    rev = {v: k for k, v in db.names.items()}
+    labels = struct.pack("<I", 1) + struct.pack("<QI", 0x9B0C180237F7FB88, 4) + b"Wood"
+    assert read_labels(labels) == {0x9B0C180237F7FB88: "Wood"}
+    rec = lambda slot, name, qty: struct.pack("<BIHB", slot, rev[name], qty, 0)
+    blob = (b"\x00" * 8 + struct.pack("<Q", 0x9B0C180237F7FB88) + b"\x05\x02"
+            + rec(0, "Coconut", 635) + rec(1, "Farm Soil", 283) + b"\x00" * 8)
+    [(cid, recs, key)] = find_containers(blob, db)
+    assert key == 0x9B0C180237F7FB88 and cid == 0x9B0C1802 and [r.qty for r in recs] == [635, 283]
