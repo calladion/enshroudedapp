@@ -21,7 +21,7 @@ function CropHow({ c }: { c: Crop }) {
   );
 }
 
-function TileGrid({ tiles, noun, recipes }: { tiles: Tile[]; noun: string; recipes: number }) {
+function TileGrid({ tiles, noun, recipes, verb }: { tiles: Tile[]; noun: string; recipes: number; verb: string }) {
   const [q, setQ] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
   const [selName, setSelName] = useState<string | null>(null);
@@ -31,7 +31,9 @@ function TileGrid({ tiles, noun, recipes }: { tiles: Tile[]; noun: string; recip
     return tiles.filter((t) => t.name.toLowerCase().includes(needle) && (!onlyLow || t.blocks.length))
       .sort((a, b) => Number(b.blocks.length > 0) - Number(a.blocks.length > 0) || a.name.localeCompare(b.name));
   }, [tiles, q, onlyLow]);
-  const low = tiles.filter((t) => t.blocks.length).length;
+  const lowList = useMemo(() => tiles.filter((t) => t.blocks.length)
+    .sort((a, b) => b.blocks.length - a.blocks.length || a.name.localeCompare(b.name)), [tiles]);
+  const low = lowList.length;
 
   return (
     <section>
@@ -41,6 +43,22 @@ function TileGrid({ tiles, noun, recipes }: { tiles: Tile[]; noun: string; recip
         <span className={`badge ${low ? "short" : "ok"}`} title={`Checked against ${recipes} recipes`}>
           {low ? `${low} low` : "Nothing low"}</span>
       </div>
+      <div className="todo">
+        <h2>{low ? `To ${verb.toLowerCase()} (${low})` : `Nothing to ${verb.toLowerCase()}`}</h2>
+        {low === 0 && <div className="muted small">You can make one batch of every recipe that uses these.</div>}
+        <div className="todo-list">
+          {lowList.map((t) => (
+            <div key={t.name} className={`todo-item ${sel?.name === t.name ? "sel" : ""}`} onClick={() => setSelName(t.name)}
+              title={`Holds up: ${t.blocks.join(", ")}`}>
+              <span className="mini-icon" style={{ background: iconFor(t.category)[1] }}>{iconFor(t.category)[0]}</span>
+              <span className="todo-name">{t.name}</span>
+              <span className="todo-qty"><b>{t.have}</b> / {t.need}</span>
+              <span className="muted small">{t.blocks.length} recipe{t.blocks.length > 1 ? "s" : ""}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <h2>All {noun}</h2>
       <div className="tiles">
         {shown.map((t) => {
           const [glyph, bg] = iconFor(t.category);
@@ -101,7 +119,7 @@ export function GatheredTab({ blockers, items }: { blockers: Blockers; items: In
     }
     return [...m.values()];
   }, [blockers, items]);
-  return <TileGrid tiles={tiles} noun="gathered materials" recipes={blockers.recipes} />;
+  return <TileGrid tiles={tiles} noun="gathered materials" recipes={blockers.recipes} verb="Gather" />;
 }
 
 export function FarmingTab({ blockers, crops, items }: { blockers: Blockers; crops: Crop[]; items: InvRow[] }) {
@@ -110,5 +128,5 @@ export function FarmingTab({ blockers, crops, items }: { blockers: Blockers; cro
     category: items.find((i) => i.name === c.name)?.category ?? (c.animal ? "animal" : "seed"),
     where: items.filter((i) => i.name === c.name).flatMap((i) => i.where),
   })), [crops, items]);
-  return <TileGrid tiles={tiles} noun="crops and animal produce" recipes={blockers.recipes} />;
+  return <TileGrid tiles={tiles} noun="crops and animal produce" recipes={blockers.recipes} verb="Farm" />;
 }
