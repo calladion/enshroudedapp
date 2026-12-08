@@ -91,6 +91,8 @@ Butter x1 = 1 Milk (any) @ Butter Churn
 Flat Bread x5 = 2 Salt, 3 Flour @ Oven
 Shortcrust Pastry Base x5 = 4 Sugar, 3 Butter, 5 Flour, 3 Eggs, 1 Salt @ Oven
 Dried Purple Berry x1 = 1 Purple Berries @ Drying Rack
+Sugar x5 = 10 Sugar Cane @ Cooking Station
+Grilled Wolf Meat x1 = 1 Raw Wolf Meat @ Campfire
 
 # Food (Kitchen, 5 portions each)
 Chicken Soup x5 = 3 Forest Beet, 1 Salt, 3 Raw Bird Meat, 3 Bell Pepper @ Kitchen
@@ -153,6 +155,7 @@ Banana = Banana Seedling: 1 Fertilised Farm Soil x5
 Coconut = Coconut Palm Seedling: 1 Fertilised Farm Soil x5
 Coffee Beans = Coffee Seedling: 1 Fertilised Farm Soil x5
 Yucca Fruit = Yucca Palm Seedling: 1 Sand (any) x5
+Date = Date Palm Seedling: 1 Fine Sand x5
 Sugar Cane = Sugar Cane Seedling: 1 Farm Soil x5
 Penny Bun = Penny Bun Seedling: 1 Bonemeal x5
 Azure Russula = Azure Russula Seedling: 1 Shroud Mushroom, 1 Goo x5

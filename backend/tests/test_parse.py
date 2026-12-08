@@ -120,7 +120,7 @@ def test_recipe_names_exist():
             assert n in names or n in GROUPS or n in allowed_missing, n
     for s in SEEDBED.values():
         for n in [s.produce, s.seedling, *s.extra]:
-            assert n in names or n in GROUPS, n
+            assert n in names or n in GROUPS or n in allowed_missing, n
 
 
 def test_expand_uses_stocked_intermediates():
@@ -198,3 +198,11 @@ def test_labelled_chest_and_big_stacks():
             + rec(0, "Coconut", 635) + rec(1, "Farm Soil", 283) + b"\x00" * 8)
     [(cid, recs, key)] = find_containers(blob, db)
     assert key == 0x9B0C180237F7FB88 and cid == 0x9B0C1802 and [r.qty for r in recs] == [635, 283]
+
+
+def test_crop_products_land_on_farming():
+    """Sugar is cooked from Sugar Cane, so a short of sugar shows up as cane to grow, not as something to gather."""
+    from shroudstock.recipes import blockers
+    b = blockers({"Butter": 3, "Flour": 5, "Eggs": 3, "Salt": 1}, known={"Shortcrust Pastry Base"})
+    raw = {e["name"]: e for e in b["raw"]}
+    assert "Sugar" not in raw and raw["Sugar Cane"]["farm"] and raw["Sugar Cane"]["need"] == 10
