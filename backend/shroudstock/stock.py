@@ -8,7 +8,7 @@ from pathlib import Path
 from .config import Config, Watch
 from .inventory import Holdings, add_world_dict, read_character, read_world
 from .items import ItemDB, category_of, is_gathered_material, is_material
-from .recipes import farming, is_farmable, is_gathered, plan
+from .recipes import blockers, farming, is_farmable, is_gathered
 from .locate import resolve
 
 
@@ -37,7 +37,7 @@ def evaluate(w: Watch, h: Holdings, db: ItemDB) -> dict:
     else:
         status = "ok"
     return {
-        "label": w.label, "group": w.group, "item_names": list(w.items), "min": w.min, "carry": w.carry,
+        "label": w.label, "group": w.group, "min": w.min, "carry": w.carry,
         "carried": carried, "chests": chests, "total": total,
         "need": max(0, w.min - total), "grab": max(0, w.carry - carried), "status": status,
         "items": sorted(parts, key=lambda p: -(p["carried"] + p["chests"])),
@@ -62,7 +62,7 @@ def build_snapshot(cfg: Config, db: ItemDB, remote_world: dict | None = None) ->
     stock: dict[str, int] = {}
     for i in h.all_items():
         stock[db.name(i)] = stock.get(db.name(i), 0) + h.on_character[i] + h.in_chests[i]
-    plans = {m: plan(rows, stock, m) for m in ("short", "full")}
+    block = blockers(stock)
 
     def info(p: Path | None):
         return {"file": p.name, "saved_at": p.stat().st_mtime} if p and p.exists() else None
@@ -81,8 +81,8 @@ def build_snapshot(cfg: Config, db: ItemDB, remote_world: dict | None = None) ->
               "gathered": is_gathered_material(db, i) and is_gathered(db.name(i)), "farm": is_farmable(db.name(i)),
               "where": [{"place": k, "qty": v} for k, v in sorted(h.locations[i].items())]}
              for i in h.all_items()), key=lambda r: r["name"].lower()),
-        "plans": plans,
-        "farming": farming(stock, plans),
+        "blockers": block,
+        "farming": farming(stock, block),
         "parse_ms": round((time.perf_counter() - t0) * 1000, 1),
         "built_at": time.time(),
     }
