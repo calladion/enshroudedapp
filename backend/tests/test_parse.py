@@ -109,3 +109,60 @@ def test_materials_only():
     for n in ("Steel Arrow", "Ultimate Health Potion", "Boreal Wood Table", "Hunter Boots", "Lockpick",
               "Chicken Soup", "Fell Thunderbrute Trophy"):
         assert not is_material(db, by_name[n]), n
+
+
+def _row(label, items, need, min_, names=()):
+    return {"label": label, "need": need, "min": min_, "item_names": list(names),
+            "items": [{"name": n, "carried": 0, "chests": q} for n, q in items]}
+
+
+def test_recipe_names_exist():
+    from shroudstock.recipes import GROUPS, RECIPES, SEEDBED
+    names = set(db.names.values())
+    allowed_missing = {"Date"}  # unnamed in the item list
+    for r in RECIPES.values():
+        for n in [r.output, *r.ingredients]:
+            assert n in names or n in GROUPS or n in allowed_missing, n
+    for s in SEEDBED.values():
+        for n in [s.produce, s.seedling, *s.extra]:
+            assert n in names or n in GROUPS, n
+
+
+def test_plan_uses_stocked_intermediates():
+    from shroudstock.recipes import plan
+    rows = [_row("Arrows", [("Steel Arrow", 200)], need=300, min_=500)]
+    # 300 steel arrows = 6 batches: 60 twigs, 12 steel bars, 30 feathers
+    p = plan(rows, {"Steel Arrow": 200, "Steel Bars": 2, "Twigs": 10, "Feather": 40, "Iron Ore": 4}, "short")
+    raw = {r["name"]: r for r in p["raw"]}
+    assert p["crafts"] == [{"label": "Arrows", "craft": "Steel Arrow", "qty": 300}]
+    assert raw["Feather"]["need"] == 30 and raw["Feather"]["short"] == 0
+    assert raw["Iron Ore"]["need"] == 20 and raw["Iron Ore"]["short"] == 16   # 10 bars still to smelt = 1 batch
+    assert raw["Coal"]["need"] == 40
+    assert raw["Wood Logs (any)"]["need"] == 10                                # 50 twigs = 10 logs
+    assert "Twigs" not in raw and "Steel Bars" not in raw
+
+
+def test_plan_food_and_farming():
+    from shroudstock.recipes import farming, plan
+    rows = [_row("Soup", [], need=6, min_=6, names=["Chicken Soup"])]
+    stock = {"Forest Beet": 2, "Beet Seedling": 3, "Farm Soil": 10}
+    plans = {m: plan(rows, stock, m) for m in ("short", "full")}
+    raw = {r["name"]: r for r in plans["short"]["raw"]}
+    assert raw["Forest Beet"]["need"] == 6 and raw["Forest Beet"]["farm"] and raw["Forest Beet"]["short"] == 4
+    assert not raw["Raw Bird Meat"]["farm"]
+    beet = next(f for f in farming(stock, plans) if f["name"] == "Forest Beet")
+    assert beet["seedlings"] == 3 and beet["need"]["short"] == 6 and beet["for"] == ["Chicken Soup"]
+    assert {s["name"]: s["have"] for s in beet["seedbed"]} == {"Forest Beet": 2, "Farm Soil": 10}
+
+
+def test_gathered_classification():
+    from shroudstock.items import is_gathered_material
+    from shroudstock.recipes import is_gathered
+    by_name = {}
+    for i, n in db.names.items():
+        by_name.setdefault(n, i)
+    g = lambda n: is_gathered_material(db, by_name[n]) and is_gathered(n)
+    for n in ("Iron Ore", "Wood Logs", "Feather", "Resin", "Salt", "Raw Bird Meat", "Sulfur"):
+        assert g(n), n
+    for n in ("Steel Bars", "Twigs", "Fabric", "Forest Beet", "Beet Seedling", "Steel Arrow", "Spice"):
+        assert not g(n), n

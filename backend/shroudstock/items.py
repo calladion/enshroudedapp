@@ -92,7 +92,11 @@ _NOT_MATERIAL_WORDS = ("table", "chair", "bench", "bed", "fence", "pot", "road b
                        "cabinet", "statue", "painting", "rug", "carpet", "door", "window", "stairs", "beam",
                        "pillar", "wall", "roof", "floor", "workbench", "altar", "candle", "vase", "crate",
                        "barrel", "basket", "sign", "key", "map", "letter", "note", "recipe", "crown", "relief",
-                       "shower")
+                       "shower", "sofa", "armchair", "mirror", "sink", "stool", "sideboard", "divider",
+                       "boardwalk", "barricade", "ladder", "lounger", "passage", "portcullis", "gnome", "snowpal",
+                       "throne", "light", "books", "tome", "jar", "pan", "ladle", "mug", "vessel", "trap", "bells",
+                       "holder", "stand", "press", "mortar", "vials", "grate", "pillow", "support", "decorated",
+                       "farmbed", "seedbed", "head", "skull", "torso", "pelvis", "arm", "leg")
 # Name words that always mean "used in crafting", even if the csv or stack size says otherwise.
 _MATERIAL_WORDS = ("seedling", "ectoplasm", "flower", "fern", "dreams", "sawblade", "tooth", "spore",
                    "seed")
@@ -113,3 +117,31 @@ def is_material(db: ItemDB, iid: int) -> bool:
     if db.stack.get(iid, 0) == 1:          # unique, upgradeable items are gear
         return False
     return category_of(db, iid) not in _CRAFTED_CAT
+
+
+# Made at a station even though the item list has no recipe marker for them.
+_PROCESSED = {"Leather", "Reptile Leather", "Water Reptile Leather", "Hardened Leather", "Glass", "Metal Sheets",
+              "Paper", "Fired Brick", "Dried Fur", "Padding", "Warm Padding", "Wool", "Linen", "String", "Fabric",
+              "Mauveine", "Enshrouded Oil", "Flammable Goo", "Purified Slime", "Mother-Of-Pearl", "Obsidian Dust",
+              "Chitin Powder", "Gleam Root Dust", "Piscine Ivory Dust", "Ground Coffee Beans", "Roasted Coffee Beans",
+              "Ectoplasm", "Greater Ectoplasm", "Excellent Ectoplasm", "Exceptional Ectoplasm", "Butter", "Tar",
+              "Shortcrust Pastry Base", "Spice", "Nitrate", "Black Powder", "Wax", "Charcoal", "Coal Powder",
+              "Wood Acid", "Wood Planks", "Twigs", "Nails", "Polished Stone", "Fertilised Farm Soil",
+              "Shroud Infused Farm Soil", "Farm Soil", "Flower Soil", "Fossilized Bone Dust", "Bonemeal"}
+
+
+_NOT_GATHERED_WORDS = {"soup", "almanac", "block", "book", "totem", "crawler", "fireworks", "ball", "wand",
+                       "greatsword", "skill", "web", "baordwalk", "pheromones"}
+
+
+def is_gathered_material(db: ItemDB, iid: int) -> bool:
+    """A raw material picked up in the world (ore, logs, plants, creature drops), not processed."""
+    if not is_material(db, iid):
+        return False
+    name = db.names[iid]
+    if name in _PROCESSED or name.endswith((" Bars", " Fabric", " Dust")) and name not in ("Bug Dust", "Glow Dust"):
+        return False
+    if set(re.findall(r"[a-z]+", name.lower())) & _NOT_GATHERED_WORDS:
+        return False
+    internal = db.internal.get(iid) or ""
+    return "_Factory_" not in internal and "_Coloring_" not in internal and "_" not in name

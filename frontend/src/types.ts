@@ -6,7 +6,7 @@ export interface Row {
   carried: number; chests: number; total: number; need: number; grab: number;
   status: Status; items: Part[];
 }
-export interface InvRow { id: string; name: string; carried: number; chests: number; category: string; max_stack: number; material: boolean; where: Where[] }
+export interface InvRow { id: string; name: string; carried: number; chests: number; category: string; max_stack: number; material: boolean; gathered: boolean; farm: boolean; where: Where[] }
 export interface WatchDef { label: string; group: string; items: string[]; match: string[]; exclude: string[]; min: number; carry: number }
 export interface CatalogItem { name: string; category: string }
 export interface Snapshot {
@@ -14,6 +14,14 @@ export interface Snapshot {
   files: { character: { file: string; saved_at: number } | null; world: { file: string; saved_at: number } | null };
   chests: number; summary: Record<Status, number>; watch: Row[]; inventory: InvRow[];
   parse_ms: number; built_at: number;
+  plans: Record<PlanMode, Plan>; farming: Crop[];
   share_mode: "solo" | "host" | "client";
   remote?: { ok: boolean; error: string | null; host: string };
+}
+export type PlanMode = "full" | "short";
+export interface RawNeed { name: string; need: number; have: number; short: number; for: string[]; farm: boolean }
+export interface Plan { crafts: { label: string; craft: string; qty: number }[]; raw: RawNeed[] }
+export interface Crop {
+  name: string; have: number; animal: boolean; source: string; need: Record<PlanMode, number>; for: string[];
+  seedling?: string; seedlings?: number; yields?: number; seedbed?: { name: string; qty: number; have: number }[];
 }

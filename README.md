@@ -40,6 +40,18 @@ carry = 300                # optional: how many you want on you
 Row colours: **red / Craft N** = not enough anywhere, **amber / Grab N** = enough exists but it's in a chest,
 **green** = stocked. `shroudstock-cli items arrow` lists everything you own matching "arrow", handy for names.
 
+## Gathered and Farming tabs
+
+ShroudStock works back from your watch list through the game's recipes (ammo, potions, bandages,
+kitchen food and the smelting/grinding/lab steps under them) to the raw things you need, using up bars,
+twigs, spice and other intermediates you already have first.
+
+- **Gathered**: raw materials to collect (ore, coal, feathers, logs...), and every gathered material in stock.
+- **Farming**: crops and animal produce to farm, how many seedlings you have, and what the Seedbed needs to make more.
+
+**Full restock** plans enough to craft every watch-list minimum again from scratch; **Only what's short**
+plans just the current shortfall. Recipe data lives in `backend/shroudstock/recipes.py`.
+
 ## Playing with a partner (same home network)
 
 1. Host (the PC with the world save): Settings → *Host*, Save. Note the address and share key shown.
