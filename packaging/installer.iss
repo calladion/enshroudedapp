@@ -17,13 +17,15 @@ SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 WizardStyle=modern
+SetupIconFile=..\backend\shroudstock\icon\shroudstock.ico
+UninstallDisplayIcon={app}\ShroudStock.exe
 
 [Files]
 Source: "dist\ShroudStock\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{group}\ShroudStock"; Filename: "{app}\ShroudStock.exe"
-Name: "{autodesktop}\ShroudStock"; Filename: "{app}\ShroudStock.exe"; Tasks: desktopicon
+Name: "{group}\ShroudStock"; Filename: "{app}\ShroudStock.exe"; IconFilename: "{app}\ShroudStock.exe"
+Name: "{autodesktop}\ShroudStock"; Filename: "{app}\ShroudStock.exe"; IconFilename: "{app}\ShroudStock.exe"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"

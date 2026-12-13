@@ -11,6 +11,7 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 app = EXE(pyz, a.scripts, [], exclude_binaries=True, name="ShroudStock", console=False,
-          icon=None)
-cli = EXE(pyz, a.scripts, [], exclude_binaries=True, name="shroudstock-cli", console=True)
+          icon="../backend/shroudstock/icon/shroudstock.ico")
+cli = EXE(pyz, a.scripts, [], exclude_binaries=True, name="shroudstock-cli", console=True,
+          icon="../backend/shroudstock/icon/shroudstock.ico")
 COLLECT(app, cli, a.binaries, a.datas, name="ShroudStock")

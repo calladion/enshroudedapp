@@ -118,6 +118,11 @@ def run_app(config_path: Path | None = None) -> int:
         min_size=(360, 400), background_color="#101317",
     )
     window.events.closing += lambda: _save_state(window)
-    webview.start()
+    icon = Path(__file__).parent / "icon" / "shroudstock.ico"
+    try:
+        # Title bar and taskbar icon (frozen builds also carry it in the exe itself).
+        webview.start(icon=str(icon) if icon.is_file() else None)
+    except TypeError:  # pywebview without the icon argument
+        webview.start()
     log.info("window closed")
     return 0
