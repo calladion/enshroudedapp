@@ -29,4 +29,4 @@ shroudstock-app = "shroudstock.app:run_app"
 include = ["shroudstock*"]
 
 [tool.setuptools.package-data]
-shroudstock = ["data/*.csv", "web/*", "web/assets/*"]
+shroudstock = ["data/*.csv", "icon/*", "web/*", "web/assets/*"]
